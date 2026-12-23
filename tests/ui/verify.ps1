@@ -29,7 +29,7 @@ Say (@(Compare-Object $before (Shot) | % { "$($_.SideIndicator) $($_.InputObject
 $ui = Join-Path $root 'tests\ui'
 Get-ChildItem $ui -Filter *.ps1 | % {
   $t = Get-Content $_.FullName -Raw
-  if ($_.Name -notin 'notepad_fork.ps1', 'verify.ps1') { Set-Content $_.FullName ($t -replace 'fAutosave', 'fKeepTabs' -replace ' - RENotepad', ' - Notepad') -Encoding utf8BOM }
+  if ($_.Name -notin 'notepad_fork.ps1', 'verify.ps1') { Set-Content $_.FullName ($t -replace 'fAutosave', 'fKeepTabs' -replace "'RENotepadDialog' 'RENotepad'", "'RENotepadDialog' 'Notepad'" -replace ' - RENotepad', ' - Notepad') -Encoding utf8BOM }
 }
 Add-Content (Join-Path $ui 'lib.ps1') "`nNew-Item `$TestKey -Force | Out-Null; Set-ItemProperty `$TestKey fKeepTabs 0 -Type DWord"
 foreach ($n in 'notepad_fork', 'word_keys', 'session_draft', 'session_split', 'reopen_tab', 'save_guard', 'editing', 'smoke') {
