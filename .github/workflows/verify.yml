@@ -1,0 +1,32 @@
+name: Verify Notepad
+
+on:
+  push:
+    branches: [notepad-verify]
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Test the released exe
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download notepad-latest -p Notepad.exe
+          ./tests/ui/verify.ps1
+          exit 0
+      - name: Publish the report
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete notepad-test-report --cleanup-tag -y 2>$null
+          $files = @('report.txt', 'screenshot.png') | ? { Test-Path $_ }
+          gh release create notepad-test-report @files --prerelease --target $env:GITHUB_SHA --title 'Test report' --notes "Run of $env:GITHUB_SHA"
