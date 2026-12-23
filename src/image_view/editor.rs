@@ -1298,6 +1298,7 @@ unsafe fn open_text_box(hwnd: HWND, st: &mut State, p: (i32, i32)) {
         return;
     }
     SendMessageW(tb, WM_SETFONT, font as usize, 1);
+    dialogs::add_word_keys(tb);
     SetWindowSubclass(tb, Some(text_box_proc), 1, 0);
     let e = es(st);
     e.text_box = tb;

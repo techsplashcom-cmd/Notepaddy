@@ -58,6 +58,7 @@ mod smooth_list;
 mod smooth_scroll;
 mod split;
 mod status;
+mod stock_icon;
 mod syntax;
 mod whitespace;
 mod table_view;

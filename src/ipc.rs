@@ -1,7 +1,7 @@
 //! Single-instance IPC: forwards file open requests from a newly launched
 //! process to an existing visible RENotepad window via WM_COPYDATA.
 
-use crate::{app::APP_NAME, text, wide};
+use crate::{app::WINDOW_CLASS, text, wide};
 use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{HWND, LPARAM};
 use windows_sys::Win32::System::DataExchange::COPYDATASTRUCT;
@@ -159,7 +159,7 @@ pub fn find_existing_window() -> Option<HWND> {
     unsafe {
         let mut ctx = EnumCtx {
             self_pid: GetCurrentProcessId(),
-            class_wide: wide(APP_NAME),
+            class_wide: wide(WINDOW_CLASS),
             prop_wide: wide(PORTABLE_PROP),
             portable_id: crate::portable::id(),
             found: std::ptr::null_mut(),

@@ -437,6 +437,7 @@ pub fn show(owner: HWND, headings: &[Heading]) -> Option<usize> {
             dialogs::hinstance(),
             std::ptr::null(),
         );
+        dialogs::add_word_keys(edit);
         let list = CreateWindowExW(
             0,
             wide("LISTBOX").as_ptr(),

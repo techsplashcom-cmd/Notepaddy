@@ -74,6 +74,10 @@ pub fn current_arch() -> Arch {
 
 /// Start a check; the answer arrives as WM_UPDATE_RESULT.
 pub fn check_async(hwnd: HWND, manual: bool) {
+    // This fork never checks upstream; only the test hook turns the check on.
+    if std::env::var_os("RENOTEPAD_UPDATE_REPO").is_none() {
+        return;
+    }
     let target = hwnd as usize;
     std::thread::spawn(move || {
         // A test hook: point the check at another repo.

@@ -2202,6 +2202,7 @@ pub fn open_filter(hwnd: HWND) {
                 let cue = wide(crate::i18n::tr().table_filter_cue);
                 SendMessageW(edit, EM_SETCUEBANNER, 1, cue.as_ptr() as isize);
                 SetWindowSubclass(edit, Some(filter_edit_proc), 1, hwnd as usize);
+                dialogs::add_word_keys(edit);
                 st.filter_edit = edit;
             }
         }

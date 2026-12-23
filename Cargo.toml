@@ -9,7 +9,7 @@ repository = "https://github.com/nikkoxgonzales/RENotepad"
 publish = false
 
 [[bin]]
-name = "RENotepad"
+name = "Notepad"
 path = "src/main.rs"
 
 [dependencies]
@@ -22,6 +22,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_Networking_WinHttp",
     "Win32_Security",
     "Win32_Storage_FileSystem",
+    "Win32_Storage_Packaging_Appx",
     "Win32_Storage_Xps",
     "Win32_System_Com",
     "Win32_System_DataExchange",

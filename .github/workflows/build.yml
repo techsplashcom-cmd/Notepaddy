@@ -1,0 +1,45 @@
+name: Build Notepad
+
+on:
+  push:
+    branches: [notepad-build]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rust toolchain
+        run: rustup update stable --no-self-update && rustup default stable
+      - name: Build
+        shell: pwsh
+        run: |
+          cargo build --release --locked *>&1 | Tee-Object build.log
+          exit $LASTEXITCODE
+      - name: Tests (report only)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          cargo test --locked *>&1 | Tee-Object test.log
+          exit $LASTEXITCODE
+      - name: Publish
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ok = Test-Path target/release/Notepad.exe
+          $tag = if ($ok) { "notepad-latest" } else { "notepad-build-failed" }
+          $log = @()
+          if (Test-Path test.log) { $log = Select-String -Path test.log -Pattern '^test result|FAILED|panicked|^error' | ForEach-Object Line }
+          if (-not $ok) { $log = Get-Content build.log -Tail 150 }
+          "Built from $env:GITHUB_SHA`n`n``````n" + (($log | Select-Object -First 200) -join "`n") + "`n``````" | Set-Content notes.md
+          gh release delete notepad-latest --cleanup-tag -y 2>$null
+          gh release delete notepad-build-failed --cleanup-tag -y 2>$null
+          $files = @()
+          if ($ok) { $files = @("target/release/Notepad.exe") }
+          gh release create $tag @files --target $env:GITHUB_SHA --title $tag --notes-file notes.md

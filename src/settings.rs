@@ -279,7 +279,7 @@ impl Default for Settings {
             files_regex: false,
             files_pattern: String::new(),
             open_in_existing_window: true,
-            autosave: false,
+            autosave: true,
             smooth_scroll: false,
             show_pin_btn: true,
             show_line_numbers_btn: true,
@@ -483,7 +483,7 @@ impl Settings {
         s.folder_root_kind = root_kind(k.dword("fFolderRootChosen"));
         s.show_hidden = flag("fShowHidden", s.show_hidden);
         s.open_in_existing_window = flag("fOpenInExistingWindow", s.open_in_existing_window);
-        s.autosave = flag("fAutosave", s.autosave);
+        s.autosave = flag("fKeepTabs", s.autosave);
         s.smooth_scroll = flag("fSmoothScroll", s.smooth_scroll);
         s.show_pin_btn = flag("fPinButton", s.show_pin_btn);
         s.show_line_numbers_btn = flag("fLineNumbersButton", s.show_line_numbers_btn);
@@ -593,7 +593,7 @@ impl Settings {
         num("fFolderRootChosen", (self.folder_root_kind == RootKind::Chosen) as i32);
         num("fShowHidden", self.show_hidden as i32);
         num("fOpenInExistingWindow", self.open_in_existing_window as i32);
-        num("fAutosave", self.autosave as i32);
+        num("fKeepTabs", self.autosave as i32);
         num("fSmoothScroll", self.smooth_scroll as i32);
         num("fPinButton", self.show_pin_btn as i32);
         num("fLineNumbersButton", self.show_line_numbers_btn as i32);

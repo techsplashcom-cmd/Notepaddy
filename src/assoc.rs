@@ -201,7 +201,9 @@ const FILE_ICON_ID: u16 = 2;
 /// The DefaultIcon value for the files that `exe` opens. A minus sign: by
 /// resource id, not by position.
 pub fn file_icon(exe: &str) -> String {
-    format!("{exe},-{FILE_ICON_ID}")
+    let _ = exe;
+    let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+    format!(r"{root}\System32\imageres.dll,-102")
 }
 
 /// The registry command `command` starts `exe`.
@@ -222,7 +224,7 @@ fn update_icons(prefix: &str, exe: &str) -> bool {
         let opens_exe = reg_get_string(HKEY_CURRENT_USER, &format!(r"{key}\shell\open\command"), "").is_some_and(|c| opens(&c, exe));
         let icon_key = format!(r"{key}\DefaultIcon");
         let old = reg_get_string(HKEY_CURRENT_USER, &icon_key, "")
-            .is_none_or(|i| i.eq_ignore_ascii_case(&format!("{exe},0")) || i.to_ascii_lowercase().ends_with(r"\imageres.dll,-102"));
+            .is_none_or(|i| i.eq_ignore_ascii_case(&format!("{exe},0")) || i.eq_ignore_ascii_case(&format!("{exe},-{FILE_ICON_ID}")));
         if opens_exe && old {
             changed |= reg_set_string(HKEY_CURRENT_USER, &icon_key, "", &file_icon(exe));
         }
@@ -256,7 +258,7 @@ pub fn ensure_registered_base() {
     reg_set_string(HKEY_CURRENT_USER, &format!(r"{prog_key}\shell\open\command"), "", &format!("\"{exe}\" \"%1\""));
 
     let cap_key = format!(r"{prefix}\{CAP_SUBKEY}");
-    reg_set_string(HKEY_CURRENT_USER, &cap_key, "ApplicationName", APP_REG_NAME);
+    reg_set_string(HKEY_CURRENT_USER, &cap_key, "ApplicationName", crate::app::APP_NAME);
     reg_set_string(HKEY_CURRENT_USER, &cap_key, "ApplicationDescription", "Fast, lightweight Windows 11-style text editor.");
     reg_set_string(HKEY_CURRENT_USER, &format!(r"{prefix}\RegisteredApplications"), APP_REG_NAME, &cap_key);
 }
@@ -624,8 +626,8 @@ mod tests {
             set_key(root, PROG_ID, EXE, Some(r"c:\test apps\RENotepad.exe,0"));
             set_key(root, r"Applications\RENotepad.exe", EXE, Some(r"C:\Test Apps\RENotepad.exe,0"));
             assert!(update_icons(root, EXE));
-            assert_eq!(icon_of(root, PROG_ID).as_deref(), Some(r"C:\Test Apps\RENotepad.exe,-2"));
-            assert_eq!(icon_of(root, r"Applications\RENotepad.exe").as_deref(), Some(r"C:\Test Apps\RENotepad.exe,-2"));
+            assert_eq!(icon_of(root, PROG_ID), Some(file_icon(EXE)));
+            assert_eq!(icon_of(root, r"Applications\RENotepad.exe"), Some(file_icon(EXE)));
             assert!(!update_icons(root, EXE), "a second start changes nothing");
         });
     }

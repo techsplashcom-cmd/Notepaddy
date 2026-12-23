@@ -1572,6 +1572,7 @@ impl PdfState {
                 SendMessageW(edit, WM_SETFONT, self.font as WPARAM, 1);
                 let orig = SetWindowLongPtrW(edit, GWLP_WNDPROC, inline_edit_proc as *const () as isize);
                 SetWindowLongPtrW(edit, GWLP_USERDATA, orig);
+                dialogs::add_word_keys(edit);
                 SetFocus(edit);
                 self.pending_text = Some(PendingText {
                     hwnd: edit,

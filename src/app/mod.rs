@@ -42,7 +42,9 @@ use windows_sys::Win32::UI::Shell::{DefSubclassProc, DragAcceptFiles, DragFinish
 use windows_sys::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-pub const APP_NAME: &str = "RENotepad";
+pub const APP_NAME: &str = "Notepad";
+/// Not APP_NAME: Windows' own Notepad uses the class "Notepad".
+pub const WINDOW_CLASS: &str = "RENotepad";
 
 // Menu commands.
 const IDM_NEW: u16 = 1;
@@ -789,14 +791,14 @@ pub fn create(cmd_show: i32, args: &text::Args, settings: Settings) -> Option<()
         i18n::set_language(settings.language);
         theme::set_app_dark(settings.dark);
         let hinst = dialogs::hinstance();
-        let class = wide(APP_NAME);
+        let class = wide(WINDOW_CLASS);
         let wc = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
             style: CS_DBLCLKS,
             lpfnWndProc: Some(wnd_proc),
             hInstance: hinst,
-            hIcon: LoadIconW(hinst, 1 as _),
-            hIconSm: LoadImageW(hinst, 1 as _, IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR) as HICON,
+            hIcon: crate::stock_icon::load(GetSystemMetrics(SM_CXICON)),
+            hIconSm: crate::stock_icon::load(GetSystemMetrics(SM_CXSMICON)),
             hCursor: LoadCursorW(std::ptr::null_mut(), IDC_ARROW),
             lpszClassName: class.as_ptr(),
             ..std::mem::zeroed()
@@ -1227,9 +1229,6 @@ fn build_menus() -> ([HMENU; MENU_COUNT], HMENU) {
         add(toolbar_menu, IDM_TOOLBAR_PREVIEW, tr.toolbar_btn_preview);
         let tw = wide(tr.settings_toolbar_buttons);
         AppendMenuW(settings, MF_POPUP, toolbar_menu as usize, tw.as_ptr());
-        sep(settings);
-        add(settings, IDM_CHECK_UPDATES, tr.settings_check_updates);
-        add(settings, IDM_AUTO_UPDATES, tr.settings_auto_updates);
         sep(settings);
         add(settings, IDM_AUTO_FORMAT_JSON, tr.settings_format_json);
         add(settings, IDM_OPEN_IN_EXISTING, tr.settings_open_in_existing);
@@ -7312,7 +7311,16 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             }
             0
         }
-        WM_QUERYENDSESSION => a.confirm_close(true) as isize,
+        WM_QUERYENDSESSION => {
+            if !a.settings.autosave {
+                return a.confirm_close(true) as isize;
+            }
+            if !a.confirm_close(false) {
+                return 0;
+            }
+            a.flush_session();
+            (!a.session_dirty || a.confirm_close(true)) as isize
+        }
         WM_ENDSESSION => {
             if wparam != 0 {
                 if a.settings.autosave {

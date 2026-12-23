@@ -401,7 +401,7 @@ impl State {
             .collect();
         let icon_px = s(ICON);
         let icon = if spec.icon {
-            unsafe { LoadImageW(crate::dialogs::hinstance(), 1 as _, IMAGE_ICON, icon_px, icon_px, LR_DEFAULTCOLOR) as HICON }
+            crate::stock_icon::load(icon_px)
         } else {
             std::ptr::null_mut()
         };
