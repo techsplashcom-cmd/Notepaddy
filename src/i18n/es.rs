@@ -477,7 +477,7 @@ pub const ES: Strings = Strings {
     setup_edit_with: "Agregar \"Editar con RENotepad\" al menú contextual &de los archivos",
     setup_pins: "Traer los &archivos anclados del Bloc de notas",
     setup_default_apps: "Abrir la configuración de aplicaciones &predeterminadas al terminar",
-    setup_launch: "Abrir &Notepad al terminar",
+    setup_launch: "Abrir Notepad al terminar",
     setup_install: "&Instalar",
     setup_failed: "No se pudo completar la instalación: ",
     setup_needs_admin: "Para instalar para todos los usuarios se necesita permiso de administrador. Elija \"Solo para mí\" para instalar sin ese permiso.",

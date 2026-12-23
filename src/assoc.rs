@@ -224,7 +224,7 @@ fn update_icons(prefix: &str, exe: &str) -> bool {
         let opens_exe = reg_get_string(HKEY_CURRENT_USER, &format!(r"{key}\shell\open\command"), "").is_some_and(|c| opens(&c, exe));
         let icon_key = format!(r"{key}\DefaultIcon");
         let old = reg_get_string(HKEY_CURRENT_USER, &icon_key, "")
-            .is_none_or(|i| i.eq_ignore_ascii_case(&format!("{exe},0")) || i.eq_ignore_ascii_case(&format!("{exe},-{FILE_ICON_ID}")));
+            .is_none_or(|i| i.eq_ignore_ascii_case(&format!("{exe},0")) || (i.eq_ignore_ascii_case(&format!("{exe},-{FILE_ICON_ID}")) || i.to_ascii_lowercase().ends_with(r"\imageres.dll,-102")) && !i.eq_ignore_ascii_case(&file_icon(exe)));
         if opens_exe && old {
             changed |= reg_set_string(HKEY_CURRENT_USER, &icon_key, "", &file_icon(exe));
         }

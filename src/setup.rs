@@ -1517,9 +1517,10 @@ mod tests {
         assert_eq!(get_sz(h, &reg.key(r"Classes\RENotepad.txt"), "AppUserModelID").as_deref(), Some("NikkoGonzales.RENotepad"));
         assert_eq!(get_sz(h, &reg.key(r"Classes\RENotepad.txt\shell\open\command"), "").as_deref(), Some(r#""C:\Test Apps\RENotepad\RENotepad.exe" "%1""#));
         // Files get the file icon by its resource id, the app keeps the first icon.
+        for k in [r"Classes\RENotepad.txt\DefaultIcon", r"Classes\Applications\RENotepad.exe\DefaultIcon"] {
+            assert_eq!(get_sz(h, &reg.key(k), ""), Some(crate::assoc::file_icon("")), "{k}");
+        }
         for (k, name, icon) in [
-            (r"Classes\RENotepad.txt\DefaultIcon", "", "-2"),
-            (r"Classes\Applications\RENotepad.exe\DefaultIcon", "", "-2"),
             (r"Nikko Gonzales\RENotepad\Capabilities", "ApplicationIcon", "0"),
             (r"Classes\*\shell\RENotepad", "Icon", "0"),
         ] {

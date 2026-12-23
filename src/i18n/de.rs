@@ -477,7 +477,7 @@ pub const DE: Strings = Strings {
     setup_edit_with: "\"Mit RENotepad &bearbeiten\" zum Kontextmenü von Dateien hinzufügen",
     setup_pins: "Angeheftete Dateien aus dem &Windows-Editor übernehmen",
     setup_default_apps: "Nach der Installation die Einstellungen für &Standard-Apps öffnen",
-    setup_launch: "&Notepad nach der Installation starten",
+    setup_launch: "Notepad nach der Installation starten",
     setup_install: "&Installieren",
     setup_failed: "Setup konnte nicht abgeschlossen werden: ",
     setup_needs_admin: "Die Installation für alle Benutzer erfordert Administratorrechte. Wählen Sie \"Nur für mich\", um ohne diese Rechte zu installieren.",
