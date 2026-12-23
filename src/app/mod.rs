@@ -347,6 +347,11 @@ pub(crate) fn route_doc_kind(path: &str) -> DocKind {
 }
 
 impl Doc {
+    /// Empty text would lose nothing: a tab never saved, or a file that is empty on disk.
+    fn nothing_to_save(&self) -> bool {
+        self.session_keeps() && (self.path.is_none() || self.disk_stamp.is_some_and(|(_, len)| len == 0))
+    }
+
     /// The session keeps this tab's unsaved text. A hex dump, a decoded binary
     /// or the empty editor behind a gate is not kept: it would come back as
     /// editable text of that file.
@@ -2892,7 +2897,8 @@ impl App {
         if !self.docs[i].image_view.is_null() {
             return image_view::is_modified(self.docs[i].image_view);
         }
-        unsafe { SendMessageW(self.docs[i].edit, EM_GETMODIFY, 0, 0) != 0 }
+        let d = &self.docs[i];
+        unsafe { SendMessageW(d.edit, EM_GETMODIFY, 0, 0) != 0 && !(d.nothing_to_save() && GetWindowTextLengthW(d.edit) == 0) }
     }
 
     fn modified(&self) -> bool {

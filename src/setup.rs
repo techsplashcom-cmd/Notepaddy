@@ -36,10 +36,12 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows_sys::Win32::UI::Shell::{ShellExecuteW, SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_IDLIST};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-const EXE: &str = "RENotepad.exe";
-const APP_NAME: &str = "RENotepad";
+const EXE: &str = "Notepad.exe";
+const APP_NAME: &str = "Notepad";
+/// The name under RegisteredApplications; assoc.rs reads the same one.
+const REG_NAME: &str = "RENotepad";
 const PUBLISHER: &str = "Nikko Gonzales";
-const URL: &str = "https://github.com/nikkoxgonzales/RENotepad";
+const URL: &str = "https://github.com/techsplashcom-cmd/RENotepad";
 /// Inno Setup's AppId + "_is1": update.rs, install.ps1 and winget read this key.
 pub const UNINSTALL_KEY: &str = r"Microsoft\Windows\CurrentVersion\Uninstall\{9562D408-3BDB-4707-8F3C-5AD893972561}_is1";
 const PROG_ID: &str = "RENotepad.txt";
@@ -410,10 +412,14 @@ fn exts() -> impl Iterator<Item = &'static str> {
     crate::assoc::BUILTIN_EXTS.iter().copied()
 }
 
+fn stock_icon_file() -> PathBuf {
+    PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())).join(r"System32\notepad.exe")
+}
+
 fn write_registry(reg: &Reg, dir: &Path, exe: &Path, tasks: &Tasks) -> Result<(), String> {
     let exe_s = exe.to_string_lossy();
     let open_cmd = format!("\"{exe_s}\" \"%1\"");
-    let icon = format!("{exe_s},0");
+    let icon = format!("{},0", stock_icon_file().display());
     let root = reg.root;
 
     reg.sz(&format!(r"Microsoft\Windows\CurrentVersion\App Paths\{EXE}"), "", &exe_s)?;
@@ -435,7 +441,7 @@ fn write_registry(reg: &Reg, dir: &Path, exe: &Path, tasks: &Tasks) -> Result<()
     reg.sz(CAP_KEY, "ApplicationName", APP_NAME)?;
     reg.sz(CAP_KEY, "ApplicationIcon", &icon)?;
     reg.sz(CAP_KEY, "ApplicationDescription", DESCRIPTION)?;
-    reg.sz("RegisteredApplications", APP_NAME, &format!(r"Software\{CAP_KEY}"))?;
+    reg.sz("RegisteredApplications", REG_NAME, &format!(r"Software\{CAP_KEY}"))?;
     for e in exts() {
         reg.sz(&format!(r"Classes\.{e}\OpenWithProgids"), PROG_ID, "")?;
         reg.sz(&format!(r"Classes\Applications\{EXE}\SupportedTypes"), &format!(".{e}"), "")?;
@@ -459,7 +465,7 @@ fn write_registry(reg: &Reg, dir: &Path, exe: &Path, tasks: &Tasks) -> Result<()
     set_sz(root, &un, "DisplayName", APP_NAME)?;
     set_sz(root, &un, "DisplayVersion", env!("CARGO_PKG_VERSION"))?;
     set_sz(root, &un, "Publisher", PUBLISHER)?;
-    set_sz(root, &un, "DisplayIcon", &exe_s)?;
+    set_sz(root, &un, "DisplayIcon", &icon)?;
     set_sz(root, &un, "InstallLocation", &dir_s)?;
     set_sz(root, &un, "UninstallString", &format!("\"{exe_s}\" /Uninstall"))?;
     set_sz(root, &un, "QuietUninstallString", &format!("\"{exe_s}\" /Uninstall /VERYSILENT"))?;
@@ -499,7 +505,7 @@ fn remove_registry(reg: &Reg) {
     delete_tree(root, &reg.key(r"Classes\*\shell\RENotepad"));
     delete_tree(root, &reg.key(r"Nikko Gonzales\RENotepad"));
     delete_if_empty(root, &reg.key("Nikko Gonzales"));
-    delete_value(root, &reg.key("RegisteredApplications"), APP_NAME);
+    delete_value(root, &reg.key("RegisteredApplications"), REG_NAME);
     delete_tree(root, &reg.key(UNINSTALL_KEY));
 }
 
@@ -580,7 +586,7 @@ fn create_shortcut(lnk: &Path, target: &Path) -> Result<(), String> {
             if let Some(d) = target.parent() {
                 link.SetWorkingDirectory(&HSTRING::from(d.as_os_str()))?;
             }
-            link.SetIconLocation(&HSTRING::from(target.as_os_str()), 0)?;
+            link.SetIconLocation(&HSTRING::from(stock_icon_file().as_os_str()), 0)?;
             let store: IPropertyStore = link.cast()?;
             let id = wide(jumplist::APP_ID);
             let mut pv = PROPVARIANT::default();
@@ -649,7 +655,8 @@ fn remove_leftovers(dir: &Path) {
     let Ok(rd) = std::fs::read_dir(dir) else { return };
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().to_ascii_lowercase();
-        if name.starts_with("renotepad.exe.old") || name == "renotepad.exe.new" {
+        let exe = EXE.to_ascii_lowercase();
+        if name.starts_with(&format!("{exe}.old")) || name == format!("{exe}.new") {
             remove_file_any(&e.path());
         }
     }
@@ -760,10 +767,12 @@ fn initial_plan(o: &Options, offer_pins: bool) -> Plan {
     let scope = o.scope.unwrap_or(if cu.is_none() && au.is_some() { Scope::AllUsers } else { Scope::CurrentUser });
     let existing = if scope == Scope::AllUsers { au } else { cu };
     let dir = o.dir.as_ref().map(PathBuf::from).or(existing).unwrap_or_else(|| default_dir(scope));
-    let prev = Reg::new(scope).previous_tasks().unwrap_or_default();
+    let saved = Reg::new(scope).previous_tasks();
+    let first = saved.is_none();
+    let prev = saved.unwrap_or_default();
     let defaults = Tasks {
         desktop_icon: prev.iter().any(|t| t == "desktopicon"),
-        edit_with: prev.iter().any(|t| t == "editwith"),
+        edit_with: first || prev.iter().any(|t| t == "editwith"),
         import_pins: true,
     };
     let mut tasks = resolve_tasks(defaults, o.tasks.as_deref(), &o.merge);
@@ -988,7 +997,7 @@ pub fn run_uninstall(args: &[String]) -> i32 {
     if code == EXIT_OK && scope == Scope::AllUsers && !o.elevated_child {
         let user = Reg::new(Scope::CurrentUser);
         let exe = dir.join(EXE);
-        let ours = [PROG_ID, r"Applications\RENotepad.exe"].iter().any(|k| {
+        let ours = [PROG_ID, r"Applications\Notepad.exe"].iter().any(|k| {
             get_sz(user.root, &user.key(&format!(r"Classes\{k}\shell\open\command")), "").is_some_and(|c| crate::assoc::opens(&c, &exe.to_string_lossy()))
         });
         if ours {
@@ -1107,7 +1116,7 @@ unsafe fn set_check(dlg: HWND, id: u16, on: bool) {
 unsafe fn set_icons(dlg: HWND, icons: &mut Vec<HICON>) {
     use windows_sys::Win32::UI::HiDpi::GetSystemMetricsForDpi;
     let dpi = GetDpiForWindow(dlg);
-    let load = |px: i32| LoadImageW(dialogs::hinstance(), 1 as _, IMAGE_ICON, px, px, 0) as HICON;
+    let load = crate::stock_icon::load;
     for (kind, metric) in [(ICON_BIG, SM_CXICON), (ICON_SMALL, SM_CXSMICON)] {
         let i = load(GetSystemMetricsForDpi(metric, dpi));
         if !i.is_null() {
@@ -1497,50 +1506,48 @@ mod tests {
         assert_eq!(reg.prefix, format!(r"{root}\User"));
         // A file type with another app's entry before Setup.
         set_sz(HKEY_CURRENT_USER, &reg.key(r"Classes\.txt\OpenWithProgids"), "Other.txt", "").unwrap();
-        let dir = PathBuf::from(r"C:\Test Apps\RENotepad");
+        let dir = PathBuf::from(r"C:\Test Apps\Notepad");
         let exe = dir.join(EXE);
         let tasks = Tasks { desktop_icon: true, import_pins: false, edit_with: true };
         write_registry(&reg, &dir, &exe, &tasks).unwrap();
         let un = reg.key(UNINSTALL_KEY);
         let h = HKEY_CURRENT_USER;
-        assert_eq!(get_sz(h, &un, "DisplayName").as_deref(), Some("RENotepad"));
+        assert_eq!(get_sz(h, &un, "DisplayName").as_deref(), Some("Notepad"));
         assert_eq!(get_sz(h, &un, "DisplayVersion").as_deref(), Some(env!("CARGO_PKG_VERSION")));
         assert_eq!(get_sz(h, &un, "Publisher").as_deref(), Some("Nikko Gonzales"));
-        assert_eq!(get_sz(h, &un, "InstallLocation").as_deref(), Some(r"C:\Test Apps\RENotepad\"));
-        assert_eq!(get_sz(h, &un, "UninstallString").as_deref(), Some(r#""C:\Test Apps\RENotepad\RENotepad.exe" /Uninstall"#));
-        assert_eq!(get_sz(h, &un, "QuietUninstallString").as_deref(), Some(r#""C:\Test Apps\RENotepad\RENotepad.exe" /Uninstall /VERYSILENT"#));
+        assert_eq!(get_sz(h, &un, "InstallLocation").as_deref(), Some(r"C:\Test Apps\Notepad\"));
+        assert_eq!(get_sz(h, &un, "UninstallString").as_deref(), Some(r#""C:\Test Apps\Notepad\Notepad.exe" /Uninstall"#));
+        assert_eq!(get_sz(h, &un, "QuietUninstallString").as_deref(), Some(r#""C:\Test Apps\Notepad\Notepad.exe" /Uninstall /VERYSILENT"#));
         assert_eq!(get_sz(h, &un, "URLInfoAbout").as_deref(), Some(URL));
         assert_eq!(get_dword(h, &un, "NoModify"), Some(1));
         assert_eq!(get_dword(h, &un, "NoRepair"), Some(1));
         assert_eq!(reg.install_location(), Some(dir.clone()));
         assert_eq!(reg.previous_tasks(), Some(vec!["desktopicon".to_string(), "editwith".into()]));
         assert_eq!(get_sz(h, &reg.key(r"Classes\RENotepad.txt"), "AppUserModelID").as_deref(), Some("NikkoGonzales.RENotepad"));
-        assert_eq!(get_sz(h, &reg.key(r"Classes\RENotepad.txt\shell\open\command"), "").as_deref(), Some(r#""C:\Test Apps\RENotepad\RENotepad.exe" "%1""#));
+        assert_eq!(get_sz(h, &reg.key(r"Classes\RENotepad.txt\shell\open\command"), "").as_deref(), Some(r#""C:\Test Apps\Notepad\Notepad.exe" "%1""#));
         // Files get the file icon by its resource id, the app keeps the first icon.
-        for k in [r"Classes\RENotepad.txt\DefaultIcon", r"Classes\Applications\RENotepad.exe\DefaultIcon"] {
+        for k in [r"Classes\RENotepad.txt\DefaultIcon", r"Classes\Applications\Notepad.exe\DefaultIcon"] {
             assert_eq!(get_sz(h, &reg.key(k), ""), Some(crate::assoc::file_icon("")), "{k}");
         }
-        for (k, name, icon) in [
-            (r"Nikko Gonzales\RENotepad\Capabilities", "ApplicationIcon", "0"),
-            (r"Classes\*\shell\RENotepad", "Icon", "0"),
-        ] {
-            assert_eq!(get_sz(h, &reg.key(k), name), Some(format!(r"C:\Test Apps\RENotepad\RENotepad.exe,{icon}")), "{k}");
+        let stock = format!("{},0", stock_icon_file().display());
+        for (k, name) in [(r"Nikko Gonzales\RENotepad\Capabilities", "ApplicationIcon"), (r"Classes\*\shell\RENotepad", "Icon")] {
+            assert_eq!(get_sz(h, &reg.key(k), name), Some(stock.clone()), "{k}");
         }
-        assert_eq!(get_sz(h, &reg.key(r"Microsoft\Windows\CurrentVersion\App Paths\RENotepad.exe"), "").as_deref(), Some(r"C:\Test Apps\RENotepad\RENotepad.exe"));
+        assert_eq!(get_sz(h, &reg.key(r"Microsoft\Windows\CurrentVersion\App Paths\Notepad.exe"), "").as_deref(), Some(r"C:\Test Apps\Notepad\Notepad.exe"));
         assert_eq!(get_sz(h, &reg.key("RegisteredApplications"), "RENotepad").as_deref(), Some(r"Software\Nikko Gonzales\RENotepad\Capabilities"));
         assert_eq!(value_names(h, &reg.key(r"Nikko Gonzales\RENotepad\Capabilities\FileAssociations")).len(), 17);
-        assert_eq!(value_names(h, &reg.key(r"Classes\Applications\RENotepad.exe\SupportedTypes")).len(), 17);
+        assert_eq!(value_names(h, &reg.key(r"Classes\Applications\Notepad.exe\SupportedTypes")).len(), 17);
         for e in exts() {
             assert_eq!(get_sz(h, &reg.key(&format!(r"Classes\.{e}\OpenWithProgids")), PROG_ID).as_deref(), Some(""), "{e}");
         }
-        assert_eq!(get_sz(h, &reg.key(r"Classes\*\shell\RENotepad"), "").as_deref(), Some("Edit with RENotepad"));
+        assert_eq!(get_sz(h, &reg.key(r"Classes\*\shell\RENotepad"), "").as_deref(), Some("Edit with Notepad"));
         // A reinstall without editwith drops the menu entry.
         write_registry(&reg, &dir, &exe, &Tasks::default()).unwrap();
         assert!(!key_exists(h, &reg.key(r"Classes\*\shell\RENotepad")));
         assert_eq!(reg.previous_tasks(), Some(vec![]));
 
         remove_registry(&reg);
-        for k in [r"Classes\RENotepad.txt", r"Classes\Applications\RENotepad.exe", "Nikko Gonzales", r"Microsoft\Windows\CurrentVersion\App Paths\RENotepad.exe", UNINSTALL_KEY, r"Classes\.md", r"Classes\.json"] {
+        for k in [r"Classes\RENotepad.txt", r"Classes\Applications\Notepad.exe", "Nikko Gonzales", r"Microsoft\Windows\CurrentVersion\App Paths\Notepad.exe", UNINSTALL_KEY, r"Classes\.md", r"Classes\.json"] {
             assert!(!key_exists(h, &reg.key(k)), "{k} left");
         }
         assert!(get_sz(h, &reg.key("RegisteredApplications"), "RENotepad").is_none());

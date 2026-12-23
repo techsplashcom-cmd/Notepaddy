@@ -18,7 +18,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download notepad-latest -p Notepad.exe
+          gh release download notepad-latest -p Notepad.exe -p Notepad-setup.exe
           ./tests/ui/verify.ps1
           exit 0
       - name: Publish the report
