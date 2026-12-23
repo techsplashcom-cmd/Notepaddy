@@ -655,7 +655,8 @@ fn remove_leftovers(dir: &Path) {
     let Ok(rd) = std::fs::read_dir(dir) else { return };
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().to_ascii_lowercase();
-        if name.starts_with("renotepad.exe.old") || name == "renotepad.exe.new" {
+        let exe = EXE.to_ascii_lowercase();
+        if name.starts_with(&format!("{exe}.old")) || name == format!("{exe}.new") {
             remove_file_any(&e.path());
         }
     }
