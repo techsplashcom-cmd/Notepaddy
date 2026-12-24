@@ -1074,14 +1074,14 @@ mod tests {
 
         // Relative path with query/fragment and case-insensitive repo match
         let parsed_rel = parse_redirect_location(
-            "/NikkoXGonzales/notepaddy/releases/tag/v1.2.3?utm=1#notes",
+            "/TechSplashCom-CMD/notepaddy/releases/tag/v1.2.3?utm=1#notes",
             REPO,
         );
         assert_eq!(
             parsed_rel,
             Some((
                 "v1.2.3".to_string(),
-                "https://github.com/NikkoXGonzales/notepaddy/releases/tag/v1.2.3".to_string()
+                "https://github.com/TechSplashCom-CMD/notepaddy/releases/tag/v1.2.3".to_string()
             ))
         );
 

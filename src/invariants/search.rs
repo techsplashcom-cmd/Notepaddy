@@ -422,7 +422,7 @@ fn prop_an_update_link_is_always_the_official_one() {
     check(0x200B_0000, 4000, BITS, 7, 0, |c| {
         const REPO: &str = "techsplashcom-cmd/Notepaddy";
         if let Some((tag, url)) = update::parse_redirect_location(&c.text(), REPO) {
-            ensure!(url.to_ascii_lowercase().starts_with("https://github.com/nikkoxgonzales/notepaddy/"), "{url}");
+            ensure!(url.to_ascii_lowercase().starts_with("https://github.com/techsplashcom-cmd/notepaddy/"), "{url}");
             ensure!(!tag.contains("..") && !tag.contains(['/', ' ', '"', '?', '#']), "{tag}");
         }
         if update::is_trusted_download_url(&c.text()) {
