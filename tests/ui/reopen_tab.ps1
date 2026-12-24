@@ -4,8 +4,8 @@
 # with its caret, selection and scroll. Also: a closed Untitled tab comes back
 # with its text, a file gone from disk shows the error and leaves the stack,
 # and an empty stack does nothing.
-# Usage: pwsh tests/ui/reopen_tab.ps1 [-Exe target\release\RENotepad.exe]
-param([string]$Exe = (Join-Path $PSScriptRoot '..\..\target\debug\RENotepad.exe'))
+# Usage: pwsh tests/ui/reopen_tab.ps1 [-Exe target\release\Notepaddy.exe]
+param([string]$Exe = (Join-Path $PSScriptRoot '..\..\target\debug\Notepaddy.exe'))
 . "$PSScriptRoot\lib.ps1"
 $script:failed = $false
 # Opens files in the running window as a second start would (WM_COPYDATA):
@@ -36,7 +36,7 @@ function NameOf($k) { $t = Text (Ed $k); if ($t.Length -ge 2) { $t.Substring(0, 
 function IndexOf($name) { for ($k = 0; $k -lt (T 3); $k++) { if ((NameOf $k) -eq $name) { return $k } }; -1 }
 function Snapshot($k) { $e = Ed $k; [pscustomobject]@{ name = (NameOf $k); index = $k; sel = (Sel $e); top = (Top $e); pane = (T 2 $k) } }
 
-$Dir = Join-Path $env:TEMP 'renotepad-reopen-tab'
+$Dir = Join-Path $env:TEMP 'notepaddy-reopen-tab'
 Remove-Item $Dir -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $Dir | Out-Null
 $names = 'a1', 'b2', 'c3', 'd4', 'e5', 'f6'
@@ -48,7 +48,7 @@ $files = foreach ($n in $names) {
 
 $p = Start-Process $Exe -ArgumentList "`"$($files[0])`"" -WindowStyle Hidden -PassThru
 try {
-  $main = Wait-Top $p.Id 'RENotepad' ([NullString]::Value); Start-Sleep -Milliseconds 700
+  $main = Wait-Top $p.Id 'Notepaddy' ([NullString]::Value); Start-Sleep -Milliseconds 700
   Show-Ghost $main 1200 760
   [Ipc]::Open($main, [string[]]($files | Select-Object -Skip 1)); Start-Sleep -Milliseconds 500
   Check 'six tabs open' (T 3) 6
@@ -106,7 +106,7 @@ try {
   Cmd $main $IDM_NEW
   Type-Text (Ed (T 0)) 'scratch text'
   [Q]::PostMessageW($main, $WM_TAB_TEST, [IntPtr]1, [IntPtr](T 0)) | Out-Null
-  $ask = Wait-Top $p.Id 'RENotepadDialog' 'RENotepad'
+  $ask = Wait-Top $p.Id 'NotepaddyDialog' 'Notepaddy'
   Check 'closing the scratch tab asks' ($ask -ne [IntPtr]::Zero) $true
   [Q]::PostMessageW($ask, $WM_COMMAND, [IntPtr]7, [IntPtr]::Zero) | Out-Null; Start-Sleep -Milliseconds 500 # Don't save
   Check 'scratch tab closed' (T 3) 6
@@ -121,7 +121,7 @@ try {
   Remove-Item (Join-Path $Dir 'f6.txt')
   Check 'gone file on the stack' (T 5) 1
   [Q]::PostMessageW($main, $WM_COMMAND, [IntPtr]$IDM_REOPEN_TAB, [IntPtr]::Zero) | Out-Null
-  $err = Wait-Top $p.Id 'RENotepadDialog' 'RENotepad'
+  $err = Wait-Top $p.Id 'NotepaddyDialog' 'Notepaddy'
   Check 'gone file: an error shows' ($err -ne [IntPtr]::Zero) $true
   [Q]::PostMessageW($err, $WM_COMMAND, [IntPtr]1, [IntPtr]::Zero) | Out-Null; Start-Sleep -Milliseconds 400 # OK
   Check 'gone file left the stack' (T 5) 0

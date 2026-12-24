@@ -1,5 +1,5 @@
-//! Setup: RENotepad.exe installs and uninstalls itself, so the release's
-//! `RENotepad-<version>-setup.exe` is a plain copy of the editor exe (#101).
+//! Setup: Notepaddy.exe installs and uninstalls itself, so the release's
+//! `Notepaddy-<version>-setup.exe` is a plain copy of the editor exe (#101).
 //! No Inno Setup, no embedded payload, no PE overlay and no shell child
 //! process: files with std::fs, the registry with Reg*W, shortcuts with
 //! IShellLinkW + IPropertyStore + IPersistFile.
@@ -12,11 +12,11 @@
 //!
 //! Exit codes: 0 done, 1 failed, 2 cancelled (also a declined UAC prompt).
 //!
-//! Test hooks: RENOTEPAD_SETUP_ROOT puts every registry write under
-//! HKCU\<root>\User or HKCU\<root>\Machine. RENOTEPAD_SETUP_LINKS puts the
-//! shortcuts under <dir>\Programs and <dir>\Desktop. RENOTEPAD_SETUP_GHOST=1
+//! Test hooks: NOTEPADDY_SETUP_ROOT puts every registry write under
+//! HKCU\<root>\User or HKCU\<root>\Machine. NOTEPADDY_SETUP_LINKS puts the
+//! shortcuts under <dir>\Programs and <dir>\Desktop. NOTEPADDY_SETUP_GHOST=1
 //! shows the Setup dialog see-through and inactive, for PrintWindow.
-//! RENOTEPAD_KEY (settings.rs) moves the theme, language and pins marker.
+//! NOTEPADDY_KEY (settings.rs) moves the theme, language and pins marker.
 
 use crate::{dialogs, i18n, jumplist, settings, theme, wide};
 use std::path::{Path, PathBuf};
@@ -38,14 +38,12 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 const EXE: &str = "Notepaddy.exe";
 const APP_NAME: &str = "Notepaddy";
-/// The name under RegisteredApplications; assoc.rs reads the same one.
-const REG_NAME: &str = "RENotepad";
 const PUBLISHER: &str = "Nikko Gonzales";
-const URL: &str = "https://github.com/techsplashcom-cmd/RENotepad";
-/// Inno Setup's AppId + "_is1": update.rs, install.ps1 and winget read this key.
-pub const UNINSTALL_KEY: &str = r"Microsoft\Windows\CurrentVersion\Uninstall\{9562D408-3BDB-4707-8F3C-5AD893972561}_is1";
-const PROG_ID: &str = "RENotepad.txt";
-const CAP_KEY: &str = r"Nikko Gonzales\RENotepad\Capabilities";
+const URL: &str = "https://github.com/techsplashcom-cmd/Notepaddy";
+/// Inno Setup's AppId + "_is1": update.rs, progress.ps1 and winget read this key.
+pub const UNINSTALL_KEY: &str = r"Microsoft\Windows\CurrentVersion\Uninstall\{6EDC7191-312E-4522-81FC-A016122551DB}_is1";
+const PROG_ID: &str = "Notepaddy.txt";
+const CAP_KEY: &str = r"Nikko Gonzales\Notepaddy\Capabilities";
 const DESCRIPTION: &str = "Windows 10's Notepad, reverse-engineered and rebuilt in Rust, with the Windows 11 look.";
 const LICENSE: &str = include_str!("../LICENSE");
 /// Files an Inno Setup install left in the app folder.
@@ -373,7 +371,7 @@ struct Reg {
 
 impl Reg {
     fn new(scope: Scope) -> Reg {
-        match std::env::var("RENOTEPAD_SETUP_ROOT") {
+        match std::env::var("NOTEPADDY_SETUP_ROOT") {
             Ok(r) if !r.trim().is_empty() => {
                 let leaf = if scope == Scope::AllUsers { "Machine" } else { "User" };
                 Reg { root: HKEY_CURRENT_USER, prefix: format!(r"{}\{leaf}", r.trim()) }
@@ -405,21 +403,17 @@ impl Reg {
 }
 
 fn test_root() -> bool {
-    std::env::var("RENOTEPAD_SETUP_ROOT").is_ok_and(|r| !r.trim().is_empty())
+    std::env::var("NOTEPADDY_SETUP_ROOT").is_ok_and(|r| !r.trim().is_empty())
 }
 
 fn exts() -> impl Iterator<Item = &'static str> {
     crate::assoc::BUILTIN_EXTS.iter().copied()
 }
 
-fn stock_icon_file() -> PathBuf {
-    PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())).join(r"System32\notepad.exe")
-}
-
 fn write_registry(reg: &Reg, dir: &Path, exe: &Path, tasks: &Tasks) -> Result<(), String> {
     let exe_s = exe.to_string_lossy();
     let open_cmd = format!("\"{exe_s}\" \"%1\"");
-    let icon = format!("{},0", stock_icon_file().display());
+    let icon = format!("{exe_s},0");
     let root = reg.root;
 
     reg.sz(&format!(r"Microsoft\Windows\CurrentVersion\App Paths\{EXE}"), "", &exe_s)?;
@@ -441,14 +435,14 @@ fn write_registry(reg: &Reg, dir: &Path, exe: &Path, tasks: &Tasks) -> Result<()
     reg.sz(CAP_KEY, "ApplicationName", APP_NAME)?;
     reg.sz(CAP_KEY, "ApplicationIcon", &icon)?;
     reg.sz(CAP_KEY, "ApplicationDescription", DESCRIPTION)?;
-    reg.sz("RegisteredApplications", REG_NAME, &format!(r"Software\{CAP_KEY}"))?;
+    reg.sz("RegisteredApplications", APP_NAME, &format!(r"Software\{CAP_KEY}"))?;
     for e in exts() {
         reg.sz(&format!(r"Classes\.{e}\OpenWithProgids"), PROG_ID, "")?;
         reg.sz(&format!(r"Classes\Applications\{EXE}\SupportedTypes"), &format!(".{e}"), "")?;
         reg.sz(&format!(r"{CAP_KEY}\FileAssociations"), &format!(".{e}"), PROG_ID)?;
     }
 
-    let edit_with = r"Classes\*\shell\RENotepad";
+    let edit_with = r"Classes\*\shell\Notepaddy";
     if tasks.edit_with {
         reg.sz(edit_with, "", &i18n::tr().shell_edit_with.replace("{app}", APP_NAME))?;
         reg.sz(edit_with, "Icon", &icon)?;
@@ -465,7 +459,7 @@ fn write_registry(reg: &Reg, dir: &Path, exe: &Path, tasks: &Tasks) -> Result<()
     set_sz(root, &un, "DisplayName", APP_NAME)?;
     set_sz(root, &un, "DisplayVersion", env!("CARGO_PKG_VERSION"))?;
     set_sz(root, &un, "Publisher", PUBLISHER)?;
-    set_sz(root, &un, "DisplayIcon", &icon)?;
+    set_sz(root, &un, "DisplayIcon", &exe_s)?;
     set_sz(root, &un, "InstallLocation", &dir_s)?;
     set_sz(root, &un, "UninstallString", &format!("\"{exe_s}\" /Uninstall"))?;
     set_sz(root, &un, "QuietUninstallString", &format!("\"{exe_s}\" /Uninstall /VERYSILENT"))?;
@@ -502,10 +496,10 @@ fn remove_registry(reg: &Reg) {
     }
     delete_tree(root, &reg.key(&format!(r"Classes\{PROG_ID}")));
     delete_tree(root, &reg.key(&format!(r"Classes\Applications\{EXE}")));
-    delete_tree(root, &reg.key(r"Classes\*\shell\RENotepad"));
-    delete_tree(root, &reg.key(r"Nikko Gonzales\RENotepad"));
+    delete_tree(root, &reg.key(r"Classes\*\shell\Notepaddy"));
+    delete_tree(root, &reg.key(r"Nikko Gonzales\Notepaddy"));
     delete_if_empty(root, &reg.key("Nikko Gonzales"));
-    delete_value(root, &reg.key("RegisteredApplications"), REG_NAME);
+    delete_value(root, &reg.key("RegisteredApplications"), APP_NAME);
     delete_tree(root, &reg.key(UNINSTALL_KEY));
 }
 
@@ -554,7 +548,7 @@ fn default_dir(scope: Scope) -> PathBuf {
 fn link_paths(scope: Scope) -> (PathBuf, PathBuf) {
     use windows_sys::Win32::UI::Shell::{FOLDERID_CommonPrograms, FOLDERID_Desktop, FOLDERID_Programs, FOLDERID_PublicDesktop};
     let lnk = format!("{APP_NAME}.lnk");
-    if let Ok(d) = std::env::var("RENOTEPAD_SETUP_LINKS") {
+    if let Ok(d) = std::env::var("NOTEPADDY_SETUP_LINKS") {
         let d = PathBuf::from(d);
         return (d.join("Programs").join(&lnk), d.join("Desktop").join(&lnk));
     }
@@ -586,7 +580,7 @@ fn create_shortcut(lnk: &Path, target: &Path) -> Result<(), String> {
             if let Some(d) = target.parent() {
                 link.SetWorkingDirectory(&HSTRING::from(d.as_os_str()))?;
             }
-            link.SetIconLocation(&HSTRING::from(stock_icon_file().as_os_str()), 0)?;
+            link.SetIconLocation(&HSTRING::from(target.as_os_str()), 0)?;
             let store: IPropertyStore = link.cast()?;
             let id = wide(jumplist::APP_ID);
             let mut pv = PROPVARIANT::default();
@@ -627,7 +621,7 @@ unsafe fn unlink_mapped(path: &[u16]) -> bool {
     if h == INVALID_HANDLE_VALUE {
         return false;
     }
-    let stream: Vec<u16> = format!(":RENotepad.{}", std::process::id()).encode_utf16().collect();
+    let stream: Vec<u16> = format!(":Notepaddy.{}", std::process::id()).encode_utf16().collect();
     let off = std::mem::offset_of!(FILE_RENAME_INFO, FileName);
     let size = off + (stream.len() + 1) * 2;
     let mut buf = vec![0u64; size.div_ceil(8)];
@@ -650,13 +644,12 @@ unsafe fn unlink_mapped(path: &[u16]) -> bool {
     ok
 }
 
-/// RENotepad.exe.old-* (a running copy moved aside) and RENotepad.exe.new.
+/// Notepaddy.exe.old-* (a running copy moved aside) and Notepaddy.exe.new.
 fn remove_leftovers(dir: &Path) {
     let Ok(rd) = std::fs::read_dir(dir) else { return };
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().to_ascii_lowercase();
-        let exe = EXE.to_ascii_lowercase();
-        if name.starts_with(&format!("{exe}.old")) || name == format!("{exe}.new") {
+        if name.starts_with("notepaddy.exe.old") || name == "notepaddy.exe.new" {
             remove_file_any(&e.path());
         }
     }
@@ -825,9 +818,9 @@ fn after_install(plan: &Plan, interactive: bool) {
     }
     if plan.default_apps {
         let uri = if plan.scope == Scope::AllUsers {
-            "ms-settings:defaultapps?registeredAppMachine=RENotepad"
+            "ms-settings:defaultapps?registeredAppMachine=Notepaddy"
         } else {
-            "ms-settings:defaultapps?registeredAppUser=RENotepad"
+            "ms-settings:defaultapps?registeredAppUser=Notepaddy"
         };
         shell_open(uri, None);
     }
@@ -1086,7 +1079,7 @@ struct Ui {
 }
 
 fn ghost() -> bool {
-    std::env::var("RENOTEPAD_SETUP_GHOST").is_ok_and(|v| v == "1")
+    std::env::var("NOTEPADDY_SETUP_GHOST").is_ok_and(|v| v == "1")
 }
 
 /// See-through, click-through, never active: for PrintWindow in the UI tests.
@@ -1116,7 +1109,7 @@ unsafe fn set_check(dlg: HWND, id: u16, on: bool) {
 unsafe fn set_icons(dlg: HWND, icons: &mut Vec<HICON>) {
     use windows_sys::Win32::UI::HiDpi::GetSystemMetricsForDpi;
     let dpi = GetDpiForWindow(dlg);
-    let load = crate::stock_icon::load;
+    let load = |px: i32| LoadImageW(dialogs::hinstance(), 1 as _, IMAGE_ICON, px, px, 0) as HICON;
     for (kind, metric) in [(ICON_BIG, SM_CXICON), (ICON_SMALL, SM_CXSMICON)] {
         let i = load(GetSystemMetricsForDpi(metric, dpi));
         if !i.is_null() {
@@ -1426,18 +1419,18 @@ mod tests {
     #[test]
     fn action_from_name_and_flags() {
         let none: Vec<String> = Vec::new();
-        assert_eq!(action(r"D:\Downloads\RENotepad-0.22.2-setup.exe", &none), Some(Action::Install));
-        assert_eq!(action(r"C:\dl\RENOTEPAD-0.22.2-ARM64-SETUP.EXE", &none), Some(Action::Install));
-        assert_eq!(action(r"C:\dl\RENotepad-0.22.2-setup (1).exe", &none), Some(Action::Install));
-        assert_eq!(action(r"C:\Program Files\RENotepad\RENotepad.exe", &none), None);
-        assert_eq!(action(r"C:\x\RENotepad.exe", &args(&["notes.txt"])), None);
-        assert_eq!(action(r"C:\x\RENotepad.exe", &args(&["/install"])), Some(Action::Install));
-        assert_eq!(action(r"C:\x\RENotepad.exe", &args(&["/SETUP"])), Some(Action::Install));
-        assert_eq!(action(r"C:\x\RENotepad.exe", &args(&["/Uninstall", "/VERYSILENT"])), Some(Action::Uninstall));
+        assert_eq!(action(r"D:\Downloads\Notepaddy-0.22.2-setup.exe", &none), Some(Action::Install));
+        assert_eq!(action(r"C:\dl\NOTEPADDY-0.22.2-ARM64-SETUP.EXE", &none), Some(Action::Install));
+        assert_eq!(action(r"C:\dl\Notepaddy-0.22.2-setup (1).exe", &none), Some(Action::Install));
+        assert_eq!(action(r"C:\Program Files\Notepaddy\Notepaddy.exe", &none), None);
+        assert_eq!(action(r"C:\x\Notepaddy.exe", &args(&["notes.txt"])), None);
+        assert_eq!(action(r"C:\x\Notepaddy.exe", &args(&["/install"])), Some(Action::Install));
+        assert_eq!(action(r"C:\x\Notepaddy.exe", &args(&["/SETUP"])), Some(Action::Install));
+        assert_eq!(action(r"C:\x\Notepaddy.exe", &args(&["/Uninstall", "/VERYSILENT"])), Some(Action::Uninstall));
         // Uninstall wins over a setup name.
-        assert_eq!(action(r"C:\x\RENotepad-1.0.0-setup.exe", &args(&["/uninstall"])), Some(Action::Uninstall));
+        assert_eq!(action(r"C:\x\Notepaddy-1.0.0-setup.exe", &args(&["/uninstall"])), Some(Action::Uninstall));
         // A file that only looks like a flag is a file.
-        assert_eq!(action(r"C:\x\RENotepad.exe", &args(&["/Install.txt"])), None);
+        assert_eq!(action(r"C:\x\Notepaddy.exe", &args(&["/Install.txt"])), None);
     }
 
     #[test]
@@ -1446,12 +1439,12 @@ mod tests {
         assert!(o.very_silent && o.suppress_msgboxes && !o.silent && !o.interactive());
         assert_eq!(o.scope, Some(Scope::CurrentUser));
         assert_eq!(o.dir, None);
-        let o = parse(&args(&["/SILENT", "/ALLUSERS", r"/DIR=C:\Program Files\RENotepad"]));
+        let o = parse(&args(&["/SILENT", "/ALLUSERS", r"/DIR=C:\Program Files\Notepaddy"]));
         assert!(o.silent && !o.interactive());
         assert_eq!(o.scope, Some(Scope::AllUsers));
-        assert_eq!(o.dir.as_deref(), Some(r"C:\Program Files\RENotepad"));
+        assert_eq!(o.dir.as_deref(), Some(r"C:\Program Files\Notepaddy"));
         // Quotes that survive the command line split.
-        assert_eq!(parse(&args(&[r#"/DIR="D:\Apps\RE Notepad""#])).dir.as_deref(), Some(r"D:\Apps\RE Notepad"));
+        assert_eq!(parse(&args(&[r#"/DIR="D:\Apps\My Notes""#])).dir.as_deref(), Some(r"D:\Apps\My Notes"));
         assert_eq!(parse(&args(&["/DIR="])).dir, None);
         assert!(parse(&[]).interactive());
         assert!(parse(&args(&[ELEVATED_FLAG])).elevated_child);
@@ -1477,18 +1470,18 @@ mod tests {
     #[test]
     fn quoted_args_round_trip() {
         assert_eq!(quote_arg("/VERYSILENT"), "/VERYSILENT");
-        assert_eq!(quote_arg(r"/DIR=C:\Program Files\RENotepad"), r#""/DIR=C:\Program Files\RENotepad""#);
+        assert_eq!(quote_arg(r"/DIR=C:\Program Files\Notepaddy"), r#""/DIR=C:\Program Files\Notepaddy""#);
         assert_eq!(quote_arg(r"/DIR=C:\a b\"), r#""/DIR=C:\a b\\""#);
         assert_eq!(quote_arg(r#"a"b"#), r#""a\"b""#);
         assert_eq!(quote_arg(""), r#""""#);
         // The quoted form parses back to the same option.
-        let o = parse(&args(&[r"/DIR=C:\Program Files\RENotepad"]));
-        assert_eq!(o.dir.as_deref(), Some(r"C:\Program Files\RENotepad"));
+        let o = parse(&args(&[r"/DIR=C:\Program Files\Notepaddy"]));
+        assert_eq!(o.dir.as_deref(), Some(r"C:\Program Files\Notepaddy"));
     }
 
     #[test]
     fn norm_compares_folders() {
-        assert_eq!(norm(Path::new(r"\\?\D:\Apps\Local\Programs\RENotepad\")), norm(Path::new(r"d:\apps\local\programs\renotepad")));
+        assert_eq!(norm(Path::new(r"\\?\D:\Apps\Local\Programs\Notepaddy\")), norm(Path::new(r"d:\apps\local\programs\notepaddy")));
     }
 
     #[test]
@@ -1500,8 +1493,8 @@ mod tests {
     /// Setup writes, then uninstall removes them, an existing file type key stays.
     #[test]
     fn registry_round_trip_in_test_root() {
-        let root = format!(r"Software\RENotepad.Test.Setup.{}", std::process::id());
-        unsafe { std::env::set_var("RENOTEPAD_SETUP_ROOT", &root) };
+        let root = format!(r"Software\Notepaddy.Test.Setup.{}", std::process::id());
+        unsafe { std::env::set_var("NOTEPADDY_SETUP_ROOT", &root) };
         let reg = Reg::new(Scope::CurrentUser);
         assert_eq!(reg.prefix, format!(r"{root}\User"));
         // A file type with another app's entry before Setup.
@@ -1523,37 +1516,38 @@ mod tests {
         assert_eq!(get_dword(h, &un, "NoRepair"), Some(1));
         assert_eq!(reg.install_location(), Some(dir.clone()));
         assert_eq!(reg.previous_tasks(), Some(vec!["desktopicon".to_string(), "editwith".into()]));
-        assert_eq!(get_sz(h, &reg.key(r"Classes\RENotepad.txt"), "AppUserModelID").as_deref(), Some("NikkoGonzales.RENotepad"));
-        assert_eq!(get_sz(h, &reg.key(r"Classes\RENotepad.txt\shell\open\command"), "").as_deref(), Some(r#""C:\Test Apps\Notepaddy\Notepaddy.exe" "%1""#));
+        assert_eq!(get_sz(h, &reg.key(r"Classes\Notepaddy.txt"), "AppUserModelID").as_deref(), Some("NikkoGonzales.Notepaddy"));
+        assert_eq!(get_sz(h, &reg.key(r"Classes\Notepaddy.txt\shell\open\command"), "").as_deref(), Some(r#""C:\Test Apps\Notepaddy\Notepaddy.exe" "%1""#));
         // Files get the file icon by its resource id, the app keeps the first icon.
-        for k in [r"Classes\RENotepad.txt\DefaultIcon", r"Classes\Applications\Notepaddy.exe\DefaultIcon"] {
-            assert_eq!(get_sz(h, &reg.key(k), ""), Some(crate::assoc::file_icon("")), "{k}");
-        }
-        let stock = format!("{},0", stock_icon_file().display());
-        for (k, name) in [(r"Nikko Gonzales\RENotepad\Capabilities", "ApplicationIcon"), (r"Classes\*\shell\RENotepad", "Icon")] {
-            assert_eq!(get_sz(h, &reg.key(k), name), Some(stock.clone()), "{k}");
+        for (k, name, icon) in [
+            (r"Classes\Notepaddy.txt\DefaultIcon", "", "-2"),
+            (r"Classes\Applications\Notepaddy.exe\DefaultIcon", "", "-2"),
+            (r"Nikko Gonzales\Notepaddy\Capabilities", "ApplicationIcon", "0"),
+            (r"Classes\*\shell\Notepaddy", "Icon", "0"),
+        ] {
+            assert_eq!(get_sz(h, &reg.key(k), name), Some(format!(r"C:\Test Apps\Notepaddy\Notepaddy.exe,{icon}")), "{k}");
         }
         assert_eq!(get_sz(h, &reg.key(r"Microsoft\Windows\CurrentVersion\App Paths\Notepaddy.exe"), "").as_deref(), Some(r"C:\Test Apps\Notepaddy\Notepaddy.exe"));
-        assert_eq!(get_sz(h, &reg.key("RegisteredApplications"), "RENotepad").as_deref(), Some(r"Software\Nikko Gonzales\RENotepad\Capabilities"));
-        assert_eq!(value_names(h, &reg.key(r"Nikko Gonzales\RENotepad\Capabilities\FileAssociations")).len(), 17);
+        assert_eq!(get_sz(h, &reg.key("RegisteredApplications"), "Notepaddy").as_deref(), Some(r"Software\Nikko Gonzales\Notepaddy\Capabilities"));
+        assert_eq!(value_names(h, &reg.key(r"Nikko Gonzales\Notepaddy\Capabilities\FileAssociations")).len(), 17);
         assert_eq!(value_names(h, &reg.key(r"Classes\Applications\Notepaddy.exe\SupportedTypes")).len(), 17);
         for e in exts() {
             assert_eq!(get_sz(h, &reg.key(&format!(r"Classes\.{e}\OpenWithProgids")), PROG_ID).as_deref(), Some(""), "{e}");
         }
-        assert_eq!(get_sz(h, &reg.key(r"Classes\*\shell\RENotepad"), "").as_deref(), Some("Edit with Notepaddy"));
+        assert_eq!(get_sz(h, &reg.key(r"Classes\*\shell\Notepaddy"), "").as_deref(), Some("Edit with Notepaddy"));
         // A reinstall without editwith drops the menu entry.
         write_registry(&reg, &dir, &exe, &Tasks::default()).unwrap();
-        assert!(!key_exists(h, &reg.key(r"Classes\*\shell\RENotepad")));
+        assert!(!key_exists(h, &reg.key(r"Classes\*\shell\Notepaddy")));
         assert_eq!(reg.previous_tasks(), Some(vec![]));
 
         remove_registry(&reg);
-        for k in [r"Classes\RENotepad.txt", r"Classes\Applications\Notepaddy.exe", "Nikko Gonzales", r"Microsoft\Windows\CurrentVersion\App Paths\Notepaddy.exe", UNINSTALL_KEY, r"Classes\.md", r"Classes\.json"] {
+        for k in [r"Classes\Notepaddy.txt", r"Classes\Applications\Notepaddy.exe", "Nikko Gonzales", r"Microsoft\Windows\CurrentVersion\App Paths\Notepaddy.exe", UNINSTALL_KEY, r"Classes\.md", r"Classes\.json"] {
             assert!(!key_exists(h, &reg.key(k)), "{k} left");
         }
-        assert!(get_sz(h, &reg.key("RegisteredApplications"), "RENotepad").is_none());
+        assert!(get_sz(h, &reg.key("RegisteredApplications"), "Notepaddy").is_none());
         // The other app's entry stays, only ours went.
         assert_eq!(value_names(h, &reg.key(r"Classes\.txt\OpenWithProgids")), vec!["Other.txt".to_string()]);
-        unsafe { std::env::remove_var("RENOTEPAD_SETUP_ROOT") };
+        unsafe { std::env::remove_var("NOTEPADDY_SETUP_ROOT") };
         delete_tree(HKEY_CURRENT_USER, &root);
     }
 
@@ -1566,8 +1560,8 @@ mod tests {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         }
-        let dir = std::env::temp_dir().join(format!("renotepad-setup-lnk-{}", std::process::id()));
-        let lnk = dir.join("sub").join("RENotepad.lnk");
+        let dir = std::env::temp_dir().join(format!("notepaddy-setup-lnk-{}", std::process::id()));
+        let lnk = dir.join("sub").join("Notepaddy.lnk");
         let target = std::env::current_exe().unwrap();
         create_shortcut(&lnk, &target).unwrap();
         let id = unsafe {
@@ -1576,14 +1570,14 @@ mod tests {
             let pv = link.cast::<IPropertyStore>().unwrap().GetValue(&PKEY_APPUSERMODEL_ID).unwrap();
             windows::core::BSTR::try_from(&pv).unwrap().to_string()
         };
-        assert_eq!(id, "NikkoGonzales.RENotepad");
+        assert_eq!(id, "NikkoGonzales.Notepaddy");
         assert!(remove_file_any(&lnk));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn place_exe_replaces_and_leaves_no_temp() {
-        let dir = std::env::temp_dir().join(format!("renotepad-setup-place-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("notepaddy-setup-place-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let src = dir.join("src.bin");
         std::fs::write(&src, b"new").unwrap();

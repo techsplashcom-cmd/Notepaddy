@@ -618,7 +618,7 @@ impl App {
         // tab loaded or last saved. The activate-time check only covers
         // the active tab while the window is being reactivated, so a
         // background tab (Save All switches to it here) or an edit made
-        // while RENotepad kept focus would be clobbered.
+        // while Notepaddy kept focus would be clobbered.
         if own_path && !self.guard_external_change(path) {
             return false;
         }

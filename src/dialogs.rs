@@ -525,7 +525,7 @@ pub fn prompt_password(owner: HWND, filename: &str, err: Option<&str>) -> Option
 
 // ---------------------------------------------------------------- about
 
-pub const REPO_URL: &str = "https://github.com/nikkoxgonzales/RENotepad";
+pub const REPO_URL: &str = "https://github.com/techsplashcom-cmd/Notepaddy";
 
 pub fn about(owner: HWND) {
     let tr = crate::i18n::tr();

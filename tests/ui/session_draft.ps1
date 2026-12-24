@@ -2,8 +2,8 @@
 #   - a start with a file opens it in a tab of its own, beside the draft;
 #   - undo in the draft does not mark it as saved, for the draft is not the text
 #     on disk. The same for an Untitled tab from File > Reopen closed tab.
-# Usage: pwsh tests/ui/session_draft.ps1 [-Exe target\release\RENotepad.exe]
-param([string]$Exe = (Join-Path $PSScriptRoot '..\..\target\debug\RENotepad.exe'))
+# Usage: pwsh tests/ui/session_draft.ps1 [-Exe target\release\Notepaddy.exe]
+param([string]$Exe = (Join-Path $PSScriptRoot '..\..\target\debug\Notepaddy.exe'))
 . "$PSScriptRoot\lib.ps1"
 . "$PSScriptRoot\viewer_lib.ps1"
 $script:failed = $false

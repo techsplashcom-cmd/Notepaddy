@@ -603,15 +603,15 @@ pub struct Args {
     pub force_unicode: bool,
     /// /P: print the file to the default printer and exit.
     pub print: bool,
-    /// /ImportNotepadPins: copy Notepad's jump list pins, no window (RENotepad only).
+    /// /ImportNotepadPins: copy Notepad's jump list pins, no window (Notepaddy only).
     pub import_pins: bool,
-    /// /ImportNotepadRecent: add Notepad's recent files to ours, no window (RENotepad only).
+    /// /ImportNotepadRecent: add Notepad's recent files to ours, no window (Notepaddy only).
     pub import_recent: bool,
-    /// /PinToJumpList file: pin the file to the jump list, no window (RENotepad only).
+    /// /PinToJumpList file: pin the file to the jump list, no window (Notepaddy only).
     pub pin: bool,
-    /// /ToggleJumpListPin file: pin the file, or unpin it when it is pinned, no window (RENotepad only).
+    /// /ToggleJumpListPin file: pin the file, or unpin it when it is pinned, no window (Notepaddy only).
     pub toggle_pin: bool,
-    /// /ListJumpListPins: write the jump list's pinned files to stdout, no window (RENotepad only).
+    /// /ListJumpListPins: write the jump list's pinned files to stdout, no window (Notepaddy only).
     pub list_pins: bool,
     /// --new-window / /NewWindow: always open a fresh window.
     pub new_window: bool,
@@ -806,10 +806,10 @@ mod tests {
 
     #[test]
     fn import_pins_switch() {
-        let a = parse_args(r#""C:\x\RENotepad.exe" /ImportNotepadPins"#);
+        let a = parse_args(r#""C:\x\Notepaddy.exe" /ImportNotepadPins"#);
         assert!(a.import_pins && a.file.is_none());
         assert!(parse_args("np.exe /importnotepadpins").import_pins);
-        let a = parse_args(r#""C:\x\RENotepad.exe" /ImportNotepadRecent"#);
+        let a = parse_args(r#""C:\x\Notepaddy.exe" /ImportNotepadRecent"#);
         assert!(a.import_recent && !a.import_pins && a.file.is_none());
         // only as a whole word: a file name that starts with it stays a file
         let a = parse_args("np.exe /ImportNotepadPins.txt");
@@ -818,13 +818,13 @@ mod tests {
 
     #[test]
     fn pin_switch_takes_the_file() {
-        let a = parse_args(r#""C:\x\RENotepad.exe" /PinToJumpList "C:\my notes.txt""#);
+        let a = parse_args(r#""C:\x\Notepaddy.exe" /PinToJumpList "C:\my notes.txt""#);
         assert!(a.pin && a.file.as_deref() == Some(r"C:\my notes.txt"));
         assert!(!parse_args("np.exe /PinToJumpListX.txt").pin);
-        let t = parse_args(r#""C:\x\RENotepad.exe" /ToggleJumpListPin "C:\my notes.txt""#);
+        let t = parse_args(r#""C:\x\Notepaddy.exe" /ToggleJumpListPin "C:\my notes.txt""#);
         assert!(t.toggle_pin && !t.pin && t.file.as_deref() == Some(r"C:\my notes.txt"));
         assert!(!parse_args("np.exe /ToggleJumpListPinX.txt").toggle_pin);
-        let l = parse_args(r#""C:\x\RENotepad.exe" /ListJumpListPins"#);
+        let l = parse_args(r#""C:\x\Notepaddy.exe" /ListJumpListPins"#);
         assert!(l.list_pins && l.file.is_none() && !l.pin && !l.toggle_pin);
     }
 

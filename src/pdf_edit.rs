@@ -542,7 +542,7 @@ fn append_page_resources(
             "BaseFont" => "Helvetica",
             "Encoding" => "WinAnsiEncoding",
         });
-        vec![("F_RENotepad".into(), fid)]
+        vec![("F_Notepaddy".into(), fid)]
     } else {
         Vec::new()
     };
@@ -997,7 +997,7 @@ pub fn write_annotations(mut doc: Document, dst_path: &str, page_sizes_dips: &[(
                 let b = color[2] as f32 / 255.0;
                 let leading = pt_size * 1.25;
                 stream_buf.extend_from_slice(
-                    format!("q BT /F_RENotepad {pt_size:.2} Tf {r:.3} {g:.3} {b:.3} rg {leading:.2} TL {px:.2} {py:.2} Td ")
+                    format!("q BT /F_Notepaddy {pt_size:.2} Tf {r:.3} {g:.3} {b:.3} rg {leading:.2} TL {px:.2} {py:.2} Td ")
                         .as_bytes(),
                 );
                 for (li, line) in text.lines().enumerate() {
@@ -1041,7 +1041,7 @@ pub fn write_annotations(mut doc: Document, dst_path: &str, page_sizes_dips: &[(
 
     let dst = Path::new(dst_path);
     let parent = dst.parent().unwrap_or_else(|| Path::new("."));
-    let tmp = parent.join(format!(".renotepad_pdf_tmp_{}.pdf", std::process::id()));
+    let tmp = parent.join(format!(".notepaddy_pdf_tmp_{}.pdf", std::process::id()));
     if let Err(e) = doc.save(&tmp) {
         let _ = std::fs::remove_file(&tmp);
         return Err(format!("{}{e}", crate::i18n::tr().pdf_write_failed_prefix));
@@ -1066,7 +1066,7 @@ mod tests {
 
     fn temp_test_dir(tag: &str) -> std::path::PathBuf {
         let seq = TEST_SEQ.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("renotepad_pdf_edit_{tag}_{}_{seq}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("notepaddy_pdf_edit_{tag}_{}_{seq}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         dir
     }
@@ -1196,12 +1196,12 @@ mod tests {
         assert!(overlay_str.contains("/GS_REHL gs"), "highlight extgstate missing");
         assert!(overlay_str.contains("re f"), "highlight rect missing");
         assert!(overlay_str.contains("1 J 1 j"), "ink round caps missing");
-        assert!(overlay_str.contains("/F_RENotepad"), "text font missing");
+        assert!(overlay_str.contains("/F_Notepaddy"), "text font missing");
         assert!(overlay_str.contains("(Hello \\(PDF\\)) Tj"), "escaped text missing");
         assert!(overlay_str.contains("T* (Line 2) Tj"), "multiline text missing");
 
         let res = page_dict.get(b"Resources").unwrap().as_dict().unwrap();
-        assert!(res.get(b"Font").unwrap().as_dict().unwrap().has(b"F_RENotepad"));
+        assert!(res.get(b"Font").unwrap().as_dict().unwrap().has(b"F_Notepaddy"));
         assert!(res.get(b"ExtGState").unwrap().as_dict().unwrap().has(b"GS_REHL"));
 
         let _ = std::fs::remove_dir_all(&dir);
@@ -1355,12 +1355,12 @@ mod tests {
         let pid = *reloaded.get_pages().get(&1).unwrap();
         let pd = reloaded.get_object(pid).unwrap().as_dict().unwrap();
 
-        // Inherited F_Orig must still be present alongside F_RENotepad.
+        // Inherited F_Orig must still be present alongside F_Notepaddy.
         let fonts = pd
             .get(b"Resources").unwrap().as_dict().unwrap()
             .get(b"Font").unwrap().as_dict().unwrap();
         assert!(fonts.has(b"F_Orig"), "inherited parent font must be preserved");
-        assert!(fonts.has(b"F_RENotepad"), "annotation font must be added");
+        assert!(fonts.has(b"F_Notepaddy"), "annotation font must be added");
 
         // Contents array must be flat: [q, s1, s2, overlay], NOT nested array reference.
         let contents = pd.get(b"Contents").unwrap().as_array().unwrap();
@@ -1512,7 +1512,7 @@ mod tests {
 
     #[test]
     fn save_annotations_guards_page_overflow_image_overflow_and_non_finite_coords() {
-        let tmp = std::env::temp_dir().join("renotepad_pdf_edit_guards");
+        let tmp = std::env::temp_dir().join("notepaddy_pdf_edit_guards");
         let _ = std::fs::create_dir_all(&tmp);
         let src = tmp.join("min.pdf");
         let dst = tmp.join("out.pdf");

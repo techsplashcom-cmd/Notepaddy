@@ -7,7 +7,7 @@ use crate::theme::{self, Palette};
 use crate::{dialogs, muldiv, wide};
 use windows_sys::Win32::Foundation::RECT;
 use windows_sys::Win32::Graphics::Gdi::*;
-use windows_sys::Win32::UI::WindowsAndMessaging::{DestroyIcon, DrawIconEx, DI_NORMAL, HICON};
+use windows_sys::Win32::UI::WindowsAndMessaging::{DestroyIcon, DrawIconEx, LoadImageW, DI_NORMAL, HICON, IMAGE_ICON, LR_DEFAULTCOLOR};
 
 /// File, Edit, View, then the settings gear at the far right.
 pub const MENU_COUNT: usize = 4;
@@ -304,7 +304,7 @@ pub struct Chrome {
     default_btn_w: i32,
     /// The active tab mode toggle button (Markdown or Image).
     pub preview: Option<ModeButton>,
-    /// Subtle Set as default button when RENotepad is not the .txt default.
+    /// Subtle Set as default button when Notepaddy is not the .txt default.
     pub show_default_btn: bool,
     /// Some(on) shows the line numbers toggle button (hidden during Markdown preview).
     pub line_numbers: Option<bool>,
@@ -579,7 +579,7 @@ impl Chrome {
             self.glyph_12 = theme::font(theme::glyph_face(), 12, dpi);
             self.glyph_16 = theme::font(theme::glyph_face(), 16, dpi);
             let px = self.s(ICON);
-            self.icon = crate::stock_icon::load(px);
+            self.icon = LoadImageW(dialogs::hinstance(), 1 as _, IMAGE_ICON, px, px, LR_DEFAULTCOLOR) as HICON;
 
             let hdc = GetDC(std::ptr::null_mut());
             let old = SelectObject(hdc, self.menu_font);

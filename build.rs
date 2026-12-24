@@ -5,11 +5,10 @@ use std::path::Path;
 
 fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let manifest = root.join("RENotepad.manifest");
+    let manifest = root.join("Notepaddy.manifest");
     let icon = |name: &str| root.join("assets").join(name).display().to_string().replace('\\', "\\\\");
-    println!("cargo:rerun-if-changed=RENotepad.manifest");
-    println!("cargo:rerun-if-changed=assets/RENotepad.ico");
-    println!("cargo:rerun-if-changed=assets/RENotepad-file.ico");
+    println!("cargo:rerun-if-changed=Notepaddy.manifest");
+    println!("cargo:rerun-if-changed=assets/Notepaddy.ico");
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("msvc") {
         return;
     }
@@ -66,10 +65,10 @@ BEGIN
   END
 END
 "#,
-        app_icon = icon("RENotepad.ico"),
-        file_icon = icon("RENotepad-file.ico"),
+        app_icon = icon("Notepaddy.ico"),
+        file_icon = icon("Notepaddy.ico"),
     );
-    let out = Path::new(&std::env::var("OUT_DIR").unwrap()).join("RENotepad.rc");
+    let out = Path::new(&std::env::var("OUT_DIR").unwrap()).join("Notepaddy.rc");
     std::fs::write(&out, rc).unwrap();
     embed_resource::compile(&out, embed_resource::NONE).manifest_optional().unwrap();
 }

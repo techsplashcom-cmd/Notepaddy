@@ -267,7 +267,7 @@ fn prop_an_escaped_search_text_decodes_to_itself() {
 fn prop_the_command_line_gives_back_its_files() {
     check(0x2005_0000, 1000, &["C:\\a b.txt", "C:\\n\u{E9}.md", "x.log", "D:\\a\\"], 4, 2, |c| {
         let k = c.n(0);
-        let mut line = String::from(["RENotepad.exe", "\"C:\\Program Files\\RENotepad.exe\""][k % 2]);
+        let mut line = String::from(["Notepaddy.exe", "\"C:\\Program Files\\Notepaddy.exe\""][k % 2]);
         let mut want = text::Args::default();
         for (bit, word) in ["/A", "/w", "/P", "--new-window", "/PinToJumpList"].iter().enumerate() {
             if k >> (bit + 1) & 1 == 1 {
@@ -418,15 +418,15 @@ fn prop_versions_compare_as_numbers() {
 /// Whatever a server answers, the update opens only pages of the official repository.
 #[test]
 fn prop_an_update_link_is_always_the_official_one() {
-    const BITS: &[&str] = &["https://github.com/", "nikkoxgonzales/RENotepad", "/releases/tag/", "v1.2.3", "..", "/", "//", "evil.example", "?a=b", "#x", "@", " ", "\"", "\n", "https://", "v9"];
+    const BITS: &[&str] = &["https://github.com/", "techsplashcom-cmd/Notepaddy", "/releases/tag/", "v1.2.3", "..", "/", "//", "evil.example", "?a=b", "#x", "@", " ", "\"", "\n", "https://", "v9"];
     check(0x200B_0000, 4000, BITS, 7, 0, |c| {
-        const REPO: &str = "nikkoxgonzales/RENotepad";
+        const REPO: &str = "techsplashcom-cmd/Notepaddy";
         if let Some((tag, url)) = update::parse_redirect_location(&c.text(), REPO) {
-            ensure!(url.to_ascii_lowercase().starts_with("https://github.com/nikkoxgonzales/renotepad/"), "{url}");
+            ensure!(url.to_ascii_lowercase().starts_with("https://github.com/nikkoxgonzales/notepaddy/"), "{url}");
             ensure!(!tag.contains("..") && !tag.contains(['/', ' ', '"', '?', '#']), "{tag}");
         }
         if update::is_trusted_download_url(&c.text()) {
-            ensure!(c.text().starts_with("https://github.com/nikkoxgonzales/RENotepad/") && !c.text().contains(".."), "{}", c.text());
+            ensure!(c.text().starts_with("https://github.com/techsplashcom-cmd/Notepaddy/") && !c.text().contains(".."), "{}", c.text());
         }
         Ok(())
     });

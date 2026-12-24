@@ -43,8 +43,8 @@ use windows_sys::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APA
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 pub const APP_NAME: &str = "Notepaddy";
-/// Not APP_NAME: Windows' own Notepad uses the class "Notepad".
-pub const WINDOW_CLASS: &str = "RENotepad";
+/// The window class; scripts and a second start find the window by it.
+pub const WINDOW_CLASS: &str = "Notepaddy";
 
 // Menu commands.
 const IDM_NEW: u16 = 1;
@@ -802,8 +802,8 @@ pub fn create(cmd_show: i32, args: &text::Args, settings: Settings) -> Option<()
             style: CS_DBLCLKS,
             lpfnWndProc: Some(wnd_proc),
             hInstance: hinst,
-            hIcon: crate::stock_icon::load(GetSystemMetrics(SM_CXICON)),
-            hIconSm: crate::stock_icon::load(GetSystemMetrics(SM_CXSMICON)),
+            hIcon: LoadIconW(hinst, 1 as _),
+            hIconSm: LoadImageW(hinst, 1 as _, IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR) as HICON,
             hCursor: LoadCursorW(std::ptr::null_mut(), IDC_ARROW),
             lpszClassName: class.as_ptr(),
             ..std::mem::zeroed()
@@ -891,7 +891,7 @@ pub fn create(cmd_show: i32, args: &text::Args, settings: Settings) -> Option<()
                 Some(root) => session::own_session_dir(&root),
                 None => {
                     let mut d = std::env::temp_dir();
-                    d.push(format!("renotepad_session_p{}", std::process::id()));
+                    d.push(format!("notepaddy_session_p{}", std::process::id()));
                     d
                 }
             },
@@ -3962,7 +3962,7 @@ impl App {
                     d.session_id = t.id;
                     d.path = t.path.clone();
                     // The stamp of the draft's own file: an edit that another program
-                    // made while RENotepad was closed asks before a save replaces it.
+                    // made while Notepaddy was closed asks before a save replaces it.
                     // A session of an older version has none: the file as it is now.
                     d.disk_stamp = t.stamp.or_else(|| t.path.as_deref().and_then(file_stamp));
                     d.encoding = t.encoding;
@@ -5376,7 +5376,7 @@ impl App {
             return;
         }
         // Like add_recent: a test instance reads only a made-up list.
-        if settings::is_test_mode() && std::env::var_os("RENOTEPAD_PINS_TO").is_none() {
+        if settings::is_test_mode() && std::env::var_os("NOTEPADDY_PINS_TO").is_none() {
             return;
         }
         if self.pin_sync_at.is_some_and(|t| t.elapsed() < PIN_SYNC_GAP) {
@@ -8118,7 +8118,7 @@ mod tests {
     }
 
     fn scratch(name: &str) -> String {
-        let dir = std::env::temp_dir().join(format!("renotepad-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("notepaddy-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir.join(name).to_string_lossy().into_owned()
     }
@@ -8262,7 +8262,7 @@ mod tests {
 
     #[test]
     fn same_file_sees_through_case_and_dots() {
-        let dir = std::env::temp_dir().join(format!("renotepad-same-file-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("notepaddy-same-file-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         let at = |n: &str| dir.join(n).to_string_lossy().into_owned();
         std::fs::write(at("a.bin"), b"a").unwrap();
@@ -8309,7 +8309,7 @@ mod tests {
         unsafe { SendMessageW(e, EM_GETMODIFY, 0, 0) };
         let mut app = super::App::from_raw_parts_for_test(vec![doc]);
         app.session_dirty = true;
-        let base = std::env::temp_dir().join(format!("renotepad_flush_{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("notepaddy_flush_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         let ro = base.join("ro");

@@ -41,7 +41,7 @@ fn format_id(name: &str) -> u16 {
 }
 
 fn tab_format() -> u16 {
-    format_id("RENotepad.Tab")
+    format_id("Notepaddy.Tab")
 }
 
 fn hglobal_format(cf: u16) -> FORMATETC {

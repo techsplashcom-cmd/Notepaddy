@@ -12,8 +12,8 @@
 #   at that pane's own caret. And the Find, Go to, Quick open, filter and
 #   rename boxes. The saved bytes are right.
 # - With word wrap on, 500 KB: the time of a press beside a plain Backspace.
-# Usage: pwsh tests/ui/word_keys.ps1 [-Exe target\release\RENotepad.exe]
-param([string]$Exe = (Join-Path $PSScriptRoot '..\..\target\debug\RENotepad.exe'))
+# Usage: pwsh tests/ui/word_keys.ps1 [-Exe target\release\Notepaddy.exe]
+param([string]$Exe = (Join-Path $PSScriptRoot '..\..\target\debug\Notepaddy.exe'))
 . "$PSScriptRoot\lib.ps1"
 Add-Type @'
 using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
@@ -48,7 +48,7 @@ public static class Wk {
 $script:failed = $false
 $CTRL = 0x11; $SHIFT = 0x10; $ALT = 0x12
 $IDM_SAVE = 4; $IDM_UNDO = 16; $IDM_FIND = 21; $IDM_GOTO = 25; $IDM_REDO = 28; $IDM_QUICK_OPEN = 61; $IDM_SPLIT_TABS = 81; $IDM_SPLIT_OFF = 82; $IDM_VIM = 94
-$Dir = Join-Path $env:TEMP "renotepad-wordkeys-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
+$Dir = Join-Path $env:TEMP "notepaddy-wordkeys-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
 New-Item -ItemType Directory -Force (Join-Path $Dir 'root') | Out-Null
 $p = $null
 
@@ -63,7 +63,7 @@ function State($h) { "$(Show (Text $h))|$(Sel $h)" }
 function Send-Cmd($id) { [void][Q]::SendMessageW($main, $WM_COMMAND, [IntPtr]$id, [IntPtr]::Zero) }
 function Start-App([string]$arg) {
   $script:p = Start-Process $Exe -ArgumentList "`"$arg`"" -WindowStyle Hidden -PassThru
-  $script:main = Wait-Top $p.Id 'RENotepad' ([NullString]::Value); Start-Sleep -Milliseconds 400
+  $script:main = Wait-Top $p.Id 'Notepaddy' ([NullString]::Value); Start-Sleep -Milliseconds 400
   $script:e = [Q]::VisibleEdit($main)
 }
 function Stop-App { if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force; [void]$p.WaitForExit(3000) } }
@@ -291,7 +291,7 @@ try {
   $Bin = Join-Path $Dir 'data.bin'; $bytes = [byte[]](0..255); [IO.File]::WriteAllBytes($Bin, $bytes)
   Start-App $Bin
   Show-Ghost $main
-  $gate = [Wk]::ByClass($main, 'RENotepadGate') | Select-Object -First 1
+  $gate = [Wk]::ByClass($main, 'NotepaddyGate') | Select-Object -First 1
   if ($gate) { [void][Q]::PostMessageW($main, 0x800B, $gate, [IntPtr]::Zero); Start-Sleep -Milliseconds 500 } # WM_GATE_HEX
   $e = [Q]::VisibleEdit($main)
   $before = Text $e
@@ -303,7 +303,7 @@ try {
   foreach ($f in 'one.txt', 'two.txt') { Set-Content (Join-Path $Dir "root\$f") 'x' }
   Start-App (Join-Path $Dir 'root')
   Show-Ghost $main 1000 700
-  $box = [Wk]::ByClass($main, 'RENotepadFilterEdit')[0]
+  $box = [Wk]::ByClass($main, 'NotepaddyFilterEdit')[0]
   Check-Box 'folder filter' $box
   Set-Text $box ''; Start-Sleep -Milliseconds 400
   $tree = [Wk]::ByClass($main, 'SysTreeView32')[0]
@@ -315,12 +315,12 @@ try {
   if ($label -ne [IntPtr]::Zero) { Check-Box 'rename' $label; [void][Q]::SendMessageW($tree, 0x1116, [IntPtr]1, [IntPtr]::Zero) } # cancel
 
   Cmd $main $IDM_QUICK_OPEN
-  $qo = Wait-Top $p.Id 'RENotepadQuickOpen' ([NullString]::Value); Start-Sleep -Milliseconds 300
+  $qo = Wait-Top $p.Id 'NotepaddyQuickOpen' ([NullString]::Value); Start-Sleep -Milliseconds 300
   Check-Box 'Quick open' ([Q]::GetDlgItem($qo, 201))
   [void][Q]::PostMessageW($qo, $WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Milliseconds 300
 
   Cmd $main $IDM_GOTO
-  $go = Wait-Top $p.Id 'RENotepadDialog' ([NullString]::Value)
+  $go = Wait-Top $p.Id 'NotepaddyDialog' ([NullString]::Value)
   $num = [Wk]::ByClass($go, 'Edit')[0]
   Set-Text $num '1234'; Ctrl-Back $num
   Check 'Go to : Ctrl+Backspace takes the number' (State $num) '|0-0'

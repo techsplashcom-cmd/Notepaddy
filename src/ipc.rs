@@ -1,5 +1,5 @@
 //! Single-instance IPC: forwards file open requests from a newly launched
-//! process to an existing visible RENotepad window via WM_COPYDATA.
+//! process to an existing visible Notepaddy window via WM_COPYDATA.
 
 use crate::{app::WINDOW_CLASS, text, wide};
 use windows_sys::core::BOOL;
@@ -21,7 +21,7 @@ pub fn copydata_id() -> usize {
 }
 
 /// The window property with `portable::id`: the installed app has none (0).
-const PORTABLE_PROP: &str = "RENotepad.Portable";
+const PORTABLE_PROP: &str = "Notepaddy.Portable";
 
 pub fn mark_window(hwnd: HWND) {
     let id = crate::portable::id();
@@ -153,7 +153,7 @@ unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> BOOL 
     1
 }
 
-/// Find an existing visible top-level RENotepad window belonging to another process
+/// Find an existing visible top-level Notepaddy window belonging to another process
 /// of the same copy: the installed app, or this portable folder.
 pub fn find_existing_window() -> Option<HWND> {
     unsafe {
@@ -169,7 +169,7 @@ pub fn find_existing_window() -> Option<HWND> {
     }
 }
 
-/// Send the encoded file-open payload to an existing RENotepad window.
+/// Send the encoded file-open payload to an existing Notepaddy window.
 /// Returns true if the target window acknowledged the message.
 pub fn forward_to_existing(target: HWND, payload: &OpenFilesPayload) -> bool {
     let encoded = encode_payload(payload);
@@ -250,36 +250,36 @@ mod tests {
 
     #[test]
     fn should_forward_respects_flags_and_settings() {
-        let file_args = text::parse_args(r#""RENotepad.exe" "C:\tmp\a.txt""#);
+        let file_args = text::parse_args(r#""Notepaddy.exe" "C:\tmp\a.txt""#);
         assert!(should_forward(&file_args, true, false));
         assert!(!should_forward(&file_args, false, false));
         assert!(!should_forward(&file_args, true, true));
 
-        let empty_args = text::parse_args(r#""RENotepad.exe""#);
+        let empty_args = text::parse_args(r#""Notepaddy.exe""#);
         assert!(!should_forward(&empty_args, true, false));
 
-        let new_win = text::parse_args(r#""RENotepad.exe" --new-window "C:\tmp\a.txt""#);
+        let new_win = text::parse_args(r#""Notepaddy.exe" --new-window "C:\tmp\a.txt""#);
         assert!(!should_forward(&new_win, true, false));
 
-        let test_inst = text::parse_args(r#""RENotepad.exe" --test-instance "C:\tmp\a.txt""#);
+        let test_inst = text::parse_args(r#""Notepaddy.exe" --test-instance "C:\tmp\a.txt""#);
         assert!(!should_forward(&test_inst, true, false));
 
-        let print_args = text::parse_args(r#""RENotepad.exe" /P "C:\tmp\a.txt""#);
+        let print_args = text::parse_args(r#""Notepaddy.exe" /P "C:\tmp\a.txt""#);
         assert!(!should_forward(&print_args, true, false));
 
-        let pin_args = text::parse_args(r#""RENotepad.exe" /PinToJumpList "C:\tmp\a.txt""#);
+        let pin_args = text::parse_args(r#""Notepaddy.exe" /PinToJumpList "C:\tmp\a.txt""#);
         assert!(!should_forward(&pin_args, true, false));
 
-        let toggle_args = text::parse_args(r#""RENotepad.exe" /ToggleJumpListPin "C:\tmp\a.txt""#);
+        let toggle_args = text::parse_args(r#""Notepaddy.exe" /ToggleJumpListPin "C:\tmp\a.txt""#);
         assert!(!should_forward(&toggle_args, true, false));
 
-        let list_args = text::parse_args(r#""RENotepad.exe" /ListJumpListPins"#);
+        let list_args = text::parse_args(r#""Notepaddy.exe" /ListJumpListPins"#);
         assert!(!should_forward(&list_args, true, false));
 
-        let import_pins = text::parse_args(r#""RENotepad.exe" /ImportNotepadPins "C:\tmp\a.txt""#);
+        let import_pins = text::parse_args(r#""Notepaddy.exe" /ImportNotepadPins "C:\tmp\a.txt""#);
         assert!(!should_forward(&import_pins, true, false));
 
-        let import_recent = text::parse_args(r#""RENotepad.exe" /ImportNotepadRecent "C:\tmp\a.txt""#);
+        let import_recent = text::parse_args(r#""Notepaddy.exe" /ImportNotepadRecent "C:\tmp\a.txt""#);
         assert!(!should_forward(&import_recent, true, false));
     }
 

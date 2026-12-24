@@ -24,7 +24,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 /// Posted to main window when active sheet / table status changes (wparam = table_view HWND).
 pub const WM_TABLE_STATUS: u32 = WM_APP + 12;
 
-const CLASS: &str = "RENotepadTableView";
+const CLASS: &str = "NotepaddyTableView";
 const LV_ID: usize = 301;
 const HEADER_H: i32 = 30;
 const ROW_H: i32 = 28;
@@ -2772,7 +2772,7 @@ mod tests {
             let mut zw = zip::ZipWriter::new(&mut buf);
             let opts = zip::write::SimpleFileOptions::default();
             zw.start_file("hello.txt", opts).unwrap();
-            zw.write_all(b"Hello RE:Notepad!").unwrap();
+            zw.write_all(b"Hello Notepaddy!").unwrap();
             zw.start_file("dir/notes.md", opts).unwrap();
             zw.write_all(b"# Title\nBody\n").unwrap();
             zw.finish().unwrap();
@@ -2795,7 +2795,7 @@ mod tests {
     #[test]
     fn calamine_extracts_multi_sheet_xlsx_lazily() {
         use std::io::Write;
-        let tmp = std::env::temp_dir().join("renotepad_test_sheets.xlsx");
+        let tmp = std::env::temp_dir().join("notepaddy_test_sheets.xlsx");
         {
             let file = std::fs::File::create(&tmp).unwrap();
             let mut zw = zip::ZipWriter::new(file);

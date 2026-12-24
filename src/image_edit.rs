@@ -1897,7 +1897,7 @@ pub fn save_atomic(c: &Canvas, path: &str, fmt: SaveFormat) -> Result<(), String
     let p = std::path::Path::new(path);
     let dir = p.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(std::path::Path::new("."));
     let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let tmp = dir.join(format!(".{name}.{}.renotepad-tmp", std::process::id()));
+    let tmp = dir.join(format!(".{name}.{}.notepaddy-tmp", std::process::id()));
     let tmp_s = tmp.to_string_lossy().into_owned();
     if let Err(e) = encode_to_file(c, &tmp_s, fmt) {
         let _ = std::fs::remove_file(&tmp);
@@ -2162,7 +2162,7 @@ mod tests {
     }
 
     fn temp(name: &str) -> String {
-        let d = std::env::temp_dir().join(format!("renotepad-imgedit-{}-{name}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("notepaddy-imgedit-{}-{name}", std::process::id()));
         d.to_string_lossy().into_owned()
     }
 
@@ -2526,7 +2526,7 @@ mod tests {
             } else {
                 assert!(corner & 0xFF > 230, "{ext}: transparency flattens on white");
             }
-            let tmp_name = format!("rt.{ext}.{}.renotepad-tmp", std::process::id());
+            let tmp_name = format!("rt.{ext}.{}.notepaddy-tmp", std::process::id());
             let dir = std::path::Path::new(&path).parent().unwrap();
             let leftover = std::fs::read_dir(dir).unwrap().filter_map(|e| e.ok()).any(|e| e.file_name().to_string_lossy().ends_with(&tmp_name));
             assert!(!leftover, "temp file left behind");

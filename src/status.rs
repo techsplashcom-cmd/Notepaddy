@@ -80,7 +80,7 @@ pub fn format_bytes(n: u64) -> String {
     }
 }
 
-const CLASS: &str = "RENotepadStatus";
+const CLASS: &str = "NotepaddyStatus";
 // Geometry at 96 DPI, measured from Windows 11 Notepad.
 const HEIGHT: i32 = 32;
 const INSET: i32 = 11;

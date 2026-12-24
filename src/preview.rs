@@ -87,7 +87,7 @@ pub fn create(parent: HWND, id: usize) -> HWND {
 }
 
 /// The window property that holds the preview's background color + 1 (0: none yet).
-const BG_PROP: &str = "RENotepad.PreviewBg";
+const BG_PROP: &str = "Notepaddy.PreviewBg";
 
 /// Set the control's background, and keep it for `paint_padding`.
 fn set_background(h: HWND, bg: u32) {
@@ -830,9 +830,9 @@ mod tests {
         let parent = unsafe { CreateWindowExW(0, class.as_ptr(), std::ptr::null(), WS_POPUP, 0, 0, 600, 400, null, null, null, std::ptr::null()) };
         let h = create(parent, 1);
         // Written at run time, so the test exe also runs on a PC without the source tree.
-        let docs = std::env::temp_dir().join("renotepad-preview-test");
+        let docs = std::env::temp_dir().join("notepaddy-preview-test");
         std::fs::create_dir_all(&docs).unwrap();
-        std::fs::write(docs.join("icon.png"), include_bytes!("../docs/icon.png")).unwrap();
+        std::fs::write(docs.join("icon.png"), include_bytes!("../tests/fixtures/picture.png")).unwrap();
         render(h, "a ![Logo](icon.png) b", Some(&docs), &[]);
         let t = plain_text(h);
         unsafe { DestroyWindow(parent) };
@@ -845,7 +845,7 @@ mod tests {
     fn clicking_a_link_reports_its_url() {
         let _one = RICHEDIT.lock().unwrap_or_else(|e| e.into_inner());
         unsafe {
-            let class = wide("RENotepadPreviewTest");
+            let class = wide("NotepaddyPreviewTest");
             let wc = WNDCLASSW { lpfnWndProc: Some(record_links), lpszClassName: class.as_ptr(), ..std::mem::zeroed() };
             RegisterClassW(&wc);
             let null = std::ptr::null_mut();

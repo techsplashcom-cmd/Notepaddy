@@ -490,7 +490,7 @@ mod tests {
 
     #[test]
     fn resolve_reads_the_disk_and_stops_at_root() {
-        let base = std::env::temp_dir().join(format!("renotepad-ec-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("notepaddy-ec-{}", std::process::id()));
         let deep = base.join("top").join("mid").join("leaf");
         std::fs::create_dir_all(&deep).unwrap();
         std::fs::write(base.join(".editorconfig"), "[*]\ncharset = utf-16le\n").unwrap();

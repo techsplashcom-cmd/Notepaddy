@@ -20,7 +20,7 @@ pub const FILE: &str = "portable.ini";
 static MEMORY: Mutex<Option<String>> = Mutex::new(None);
 
 /// The folder of the exe when portable mode is on, decided once at the first
-/// call. RENOTEPAD_KEY (the UI tests) wins over the file.
+/// call. NOTEPADDY_KEY (the UI tests) wins over the file.
 pub fn dir() -> Option<&'static Path> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
@@ -90,7 +90,7 @@ struct Lock(HANDLE);
 
 impl Lock {
     fn take(path: &Path) -> Lock {
-        let name = wide(&format!("RENotepad.portable.{:016x}", hash(path)));
+        let name = wide(&format!("Notepaddy.portable.{:016x}", hash(path)));
         unsafe {
             let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
             if !h.is_null() {
@@ -189,7 +189,7 @@ mod tests {
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("renotepad_ini_{name}_{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("notepaddy_ini_{name}_{}", std::process::id()));
         let _ = std::fs::create_dir_all(&d);
         d.join(FILE)
     }

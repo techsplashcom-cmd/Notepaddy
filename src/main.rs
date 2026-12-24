@@ -1,4 +1,4 @@
-//! RENotepad (RE:Notepad) by Nikko Gonzales: Windows 10 Notepad, reverse-engineered
+//! Notepaddy (Notepaddy) by Nikko Gonzales: Windows 10 Notepad, reverse-engineered
 //! and rebuilt in Rust, with the Windows 11 look. Dark by default.
 #![windows_subsystem = "windows"]
 // A big array in a window procedure is reserved on every (re-entrant) call; one
@@ -58,7 +58,6 @@ mod smooth_list;
 mod smooth_scroll;
 mod split;
 mod status;
-mod stock_icon;
 mod syntax;
 mod whitespace;
 mod table_view;
@@ -94,7 +93,7 @@ pub fn muldiv(a: i32, b: i32, c: i32) -> i32 {
 fn main() {
     unsafe {
         CoInitializeEx(std::ptr::null(), (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32);
-        // RENotepad-<version>-setup.exe is this exe: it installs or uninstalls itself.
+        // Notepaddy-<version>-setup.exe is this exe: it installs or uninstalls itself.
         if let Some(code) = setup::dispatch() {
             CoUninitialize();
             std::process::exit(code);

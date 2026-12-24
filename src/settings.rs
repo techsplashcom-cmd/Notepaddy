@@ -15,7 +15,7 @@ pub const FIND_HISTORY_MAX: usize = 10;
 /// How many files File › Recent files keeps.
 pub const RECENT_MAX: usize = 10;
 
-const KEY: &str = r"Software\RENotepad";
+const KEY: &str = r"Software\Notepaddy";
 
 /// Optional Windows 11 DWM system backdrop material.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -107,15 +107,15 @@ fn root_kind(chosen: Option<i32>) -> RootKind {
     if chosen.unwrap_or(0) == 0 { RootKind::Automatic } else { RootKind::Chosen }
 }
 
-/// Test hook: RENOTEPAD_KEY replaces the key, so the UI tests never touch the
+/// Test hook: NOTEPADDY_KEY replaces the key, so the UI tests never touch the
 /// real settings or recent files.
 pub(crate) fn key_path() -> String {
-    std::env::var("RENOTEPAD_KEY").unwrap_or_else(|_| KEY.to_string())
+    std::env::var("NOTEPADDY_KEY").unwrap_or_else(|_| KEY.to_string())
 }
 
 /// True when running under an isolated test registry key (UI tests).
 pub fn is_test_mode() -> bool {
-    std::env::var_os("RENOTEPAD_KEY").is_some()
+    std::env::var_os("NOTEPADDY_KEY").is_some()
 }
 
 /// The printer, paper and orientation of Page Setup and Print. 0 = not chosen:
@@ -782,7 +782,7 @@ mod tests {
 
     #[test]
     fn backdrop_and_opacity_registry_roundtrip() {
-        let subkey = format!(r"Software\RENotepad.Test.Backdrop.{}", std::process::id());
+        let subkey = format!(r"Software\Notepaddy.Test.Backdrop.{}", std::process::id());
         let mut s = Settings::default();
         assert_eq!(s.backdrop, Backdrop::None);
         assert_eq!(s.opacity, 100);
@@ -808,7 +808,7 @@ mod tests {
 
     #[test]
     fn vim_mode_setting_roundtrip_defaults_off() {
-        let subkey = format!(r"Software\RENotepad.Test.VimMode.{}", std::process::id());
+        let subkey = format!(r"Software\Notepaddy.Test.VimMode.{}", std::process::id());
         let w = wide(&subkey);
         unsafe { windows_sys::Win32::System::Registry::RegDeleteTreeW(HKEY_CURRENT_USER, w.as_ptr()) };
 
@@ -849,7 +849,7 @@ mod tests {
 
     #[test]
     fn smooth_scroll_setting_roundtrip_defaults_off() {
-        let subkey = format!(r"Software\RENotepad.Test.SmoothScroll.{}", std::process::id());
+        let subkey = format!(r"Software\Notepaddy.Test.SmoothScroll.{}", std::process::id());
         let mut s = Settings::default();
         assert!(!s.smooth_scroll);
         s.smooth_scroll = true;
@@ -864,7 +864,7 @@ mod tests {
     /// View › Auto-complete and its button are on by default, and each off is kept on its own.
     #[test]
     fn auto_complete_settings_default_on_and_roundtrip() {
-        let subkey = format!(r"Software\RENotepad.Test.AutoComplete.{}", std::process::id());
+        let subkey = format!(r"Software\Notepaddy.Test.AutoComplete.{}", std::process::id());
         let on = |s: Settings| (s.auto_complete, s.show_auto_complete_btn);
         assert_eq!((on(Settings::default()), on(Settings::load_from(&subkey))), ((true, true), (true, true)));
         for want in [(false, true), (true, false)] {
@@ -877,7 +877,7 @@ mod tests {
     /// Issue #141: the text zoom is kept, and a value out of range reads 100.
     #[test]
     fn zoom_defaults_to_100_and_roundtrips() {
-        let subkey = format!(r"Software\RENotepad.Test.Zoom.{}", std::process::id());
+        let subkey = format!(r"Software\Notepaddy.Test.Zoom.{}", std::process::id());
         assert_eq!(Settings::load_from(&subkey).zoom, 100);
         for (set, want) in [(150, 150), (10, 10), (500, 500), (0, 100), (9999, 100)] {
             Settings { zoom: set, ..Default::default() }.save_to(&subkey);
@@ -889,7 +889,7 @@ mod tests {
     #[test]
     fn find_mode_and_layers_panel_roundtrip() {
         use crate::text::SearchMode;
-        let subkey = format!(r"Software\RENotepad.Test.FindMode.{}", std::process::id());
+        let subkey = format!(r"Software\Notepaddy.Test.FindMode.{}", std::process::id());
         let get = |s: Settings| (s.search_mode, s.dot_newline, s.layers_panel);
         assert_eq!(get(Settings::load_from(&subkey)), (SearchMode::Normal, false, false));
         for want in [(SearchMode::Extended, true, false), (SearchMode::Regex, false, true), (SearchMode::Normal, false, false)] {
@@ -902,7 +902,7 @@ mod tests {
     /// Issue #142: the Command search button is on by default, the Word wrap button off.
     #[test]
     fn command_search_and_wrap_buttons_default_and_roundtrip() {
-        let subkey = format!(r"Software\RENotepad.Test.NewButtons.{}", std::process::id());
+        let subkey = format!(r"Software\Notepaddy.Test.NewButtons.{}", std::process::id());
         let get = |s: Settings| (s.show_command_search_btn, s.show_word_wrap_btn, s.show_pane_btn, s.show_preview_btn);
         assert_eq!(get(Settings::load_from(&subkey)), (true, false, true, true));
         Settings { show_command_search_btn: false, show_word_wrap_btn: true, show_pane_btn: false, show_preview_btn: false, ..Default::default() }.save_to(&subkey);
@@ -913,7 +913,7 @@ mod tests {
     /// View › Show arrows is on by default, also for a key of an older version, and off is kept.
     #[test]
     fn show_arrows_setting_defaults_on_and_roundtrips() {
-        let subkey = format!(r"Software\RENotepad.Test.ShowArrows.{}", std::process::id());
+        let subkey = format!(r"Software\Notepaddy.Test.ShowArrows.{}", std::process::id());
         let w = wide(&subkey);
         assert!(Settings::default().show_arrows && Settings::load_from(&subkey).show_arrows);
         for on in [false, true] {
@@ -926,7 +926,7 @@ mod tests {
     /// Issue #125: the 3 toolbar buttons show by default, and each hide is kept on its own.
     #[test]
     fn toolbar_button_settings_default_on_and_roundtrip() {
-        let subkey = format!(r"Software\RENotepad.Test.ToolbarButtons.{}", std::process::id());
+        let subkey = format!(r"Software\Notepaddy.Test.ToolbarButtons.{}", std::process::id());
         let w = wide(&subkey);
         let d = Settings::default();
         assert!(d.show_pin_btn && d.show_line_numbers_btn && d.show_split_btn);
@@ -952,7 +952,7 @@ mod tests {
     /// keeps each choice, and a value that is not a choice reads 8.
     #[test]
     fn tab_width_and_indent_default_and_roundtrip() {
-        let subkey = format!(r"Software\RENotepad.Test.TabWidth.{}", std::process::id());
+        let subkey = format!(r"Software\Notepaddy.Test.TabWidth.{}", std::process::id());
         let w = wide(&subkey);
         unsafe { windows_sys::Win32::System::Registry::RegDeleteTreeW(HKEY_CURRENT_USER, w.as_ptr()) };
         let d = Settings::default();
@@ -1015,7 +1015,7 @@ mod tests {
 
     #[test]
     fn page_ribbons_lists_and_file_search_roundtrip() {
-        let subkey = format!(r"Software\RENotepad.Test.Kept.{}", std::process::id());
+        let subkey = format!(r"Software\Notepaddy.Test.Kept.{}", std::process::id());
         let want = Settings {
             page: PrintPage { printer: "Office \u{4E2D}".into(), orientation: 2, paper: 9, length: 0, width: 0, source: 7 },
             find_history: s(&["x y", "\t"]),

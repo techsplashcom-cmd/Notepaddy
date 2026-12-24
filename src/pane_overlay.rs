@@ -12,7 +12,7 @@ use windows_sys::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPAR
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-const CLASS: &str = "RENotepadPaneOverlay";
+const CLASS: &str = "NotepaddyPaneOverlay";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {

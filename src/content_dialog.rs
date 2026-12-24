@@ -19,8 +19,8 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-const CLASS: &str = "RENotepadDialog";
-const SMOKE_CLASS: &str = "RENotepadSmoke";
+const CLASS: &str = "NotepaddyDialog";
+const SMOKE_CLASS: &str = "NotepaddySmoke";
 /// Control id of the text box, so tests can find it with GetDlgItem.
 pub const INPUT_ID: i32 = 258;
 /// Test/automation message: set slider value (wParam = i32 value) and trigger live callback.
@@ -401,7 +401,7 @@ impl State {
             .collect();
         let icon_px = s(ICON);
         let icon = if spec.icon {
-            crate::stock_icon::load(icon_px)
+            unsafe { LoadImageW(crate::dialogs::hinstance(), 1 as _, IMAGE_ICON, icon_px, icon_px, LR_DEFAULTCOLOR) as HICON }
         } else {
             std::ptr::null_mut()
         };

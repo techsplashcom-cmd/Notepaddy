@@ -32,7 +32,7 @@ public static class W {
     list.Sort((a, b) => { var x = Rect(main, a); var y = Rect(main, b); return x[0] != y[0] ? x[0].CompareTo(y[0]) : x[1].CompareTo(y[1]); });
     return list.ToArray();
   }
-  static readonly HashSet<string> boxes = new HashSet<string> { "RENotepadDialog", "#32770", "RENotepadQuickOpen", "RENotepadOutline" };
+  static readonly HashSet<string> boxes = new HashSet<string> { "NotepaddyDialog", "#32770", "NotepaddyQuickOpen", "NotepaddyOutline" };
   // The visible dialogs and boxes of a process.
   public static IntPtr[] Tops(uint pid) {
     var list = new List<IntPtr>();
@@ -67,8 +67,8 @@ public static class W {
 '@
 $script:failed = $false
 $script:apps = @()
-$SessionRoot = Join-Path $env:LOCALAPPDATA "RENotepad\session_$($env:RENOTEPAD_KEY -replace '[^A-Za-z0-9_-]', '_')"
-$Dir = Join-Path $env:TEMP "renotepad-ui-$PID"
+$SessionRoot = Join-Path $env:LOCALAPPDATA "Notepaddy\session_$($env:NOTEPADDY_KEY -replace '[^A-Za-z0-9_-]', '_')"
+$Dir = Join-Path $env:TEMP "notepaddy-ui-$PID"
 New-Item -ItemType Directory -Force $Dir | Out-Null
 Remove-Item $SessionRoot -Recurse -Force -ErrorAction SilentlyContinue
 $Exe = (Resolve-Path $Exe).Path
@@ -83,7 +83,7 @@ function Start-App([string[]]$files = @(), $w = 1000, $h = 700, $from = $Exe) {
   $a = @{ FilePath = $from; WindowStyle = 'Hidden'; PassThru = $true }
   if ($files) { $a.ArgumentList = @($files | ForEach-Object { "`"$_`"" }) }
   $script:p = Start-Process @a; $script:apps += $p; $null = $p.Handle
-  $script:main = Wait-Top $p.Id 'RENotepad' ([NullString]::Value)
+  $script:main = Wait-Top $p.Id 'Notepaddy' ([NullString]::Value)
   if ($main -eq [IntPtr]::Zero) { throw "No window of $from" }
   Start-Sleep -Milliseconds 500; Show-Ghost $main $w $h
 }
@@ -97,7 +97,7 @@ function Clean-Up {
   Remove-Item $TestKey, $SessionRoot, $Dir -Recurse -Force -ErrorAction SilentlyContinue
 }
 function File($name, $text) { $f = Join-Path $Dir $name; New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null; [IO.File]::WriteAllText($f, $text); $f }
-function Status { Text ([W]::Kids($main, 'RENotepadStatus', $false)[0]) }
+function Status { Text ([W]::Kids($main, 'NotepaddyStatus', $false)[0]) }
 function Zoom { if ((Status) -match '(\d+)\s?%') { $Matches[1] } }
 function Kids($cls, $of = $main) { , [W]::Kids($of, $cls, $true) }
 # WM_TAB_TEST of src/app/reopen.rs: 0 the active tab, 3 the tab count, 4 the editor of a tab.

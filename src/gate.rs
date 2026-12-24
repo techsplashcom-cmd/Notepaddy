@@ -14,7 +14,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-/// Default large-file threshold (10 MB). Overridable via RENOTEPAD_LARGE_FILE_BYTES.
+/// Default large-file threshold (10 MB). Overridable via NOTEPADDY_LARGE_FILE_BYTES.
 pub const DEFAULT_THRESHOLD: u64 = 10 * 1024 * 1024;
 
 /// Number of leading bytes sniffed to detect binary content.
@@ -27,7 +27,7 @@ pub const WM_GATE_CLOSE: u32 = WM_APP + 9;
 /// Posted to the main window when the user clicks "View hex" on a binary gate (wparam = gate HWND).
 pub const WM_GATE_HEX: u32 = WM_APP + 11;
 
-const CLASS: &str = "RENotepadGate";
+const CLASS: &str = "NotepaddyGate";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum GateKind {
@@ -36,7 +36,7 @@ pub enum GateKind {
 }
 
 pub fn threshold() -> u64 {
-    std::env::var("RENOTEPAD_LARGE_FILE_BYTES")
+    std::env::var("NOTEPADDY_LARGE_FILE_BYTES")
         .ok()
         .and_then(|v| v.parse::<u64>().ok())
         .unwrap_or(DEFAULT_THRESHOLD)

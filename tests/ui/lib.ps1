@@ -3,13 +3,13 @@
 # Dot-source it: . "$PSScriptRoot\lib.ps1"
 
 # The app under test keeps its settings and recent files in a test key
-# (RENOTEPAD_KEY), never in HKCU\Software\RENotepad. Its first-start import of
-# Notepad's recent files reads a list that does not exist (RENOTEPAD_PINS_FROM).
-# A script that needs a list of its own sets RENOTEPAD_PINS_FROM again.
-# RENOTEPAD_TEST_KEY names another test key, so two runs do not share one.
-$env:RENOTEPAD_KEY = if ($env:RENOTEPAD_TEST_KEY) { $env:RENOTEPAD_TEST_KEY } else { 'Software\RENotepad.Test' }
-$TestKey = "HKCU:\$env:RENOTEPAD_KEY"
-$env:RENOTEPAD_PINS_FROM = 'RENotepad.Test.NoSuchList'
+# (NOTEPADDY_KEY), never in HKCU\Software\Notepaddy. Its first-start import of
+# Notepad's recent files reads a list that does not exist (NOTEPADDY_PINS_FROM).
+# A script that needs a list of its own sets NOTEPADDY_PINS_FROM again.
+# NOTEPADDY_TEST_KEY names another test key, so two runs do not share one.
+$env:NOTEPADDY_KEY = if ($env:NOTEPADDY_TEST_KEY) { $env:NOTEPADDY_TEST_KEY } else { 'Software\Notepaddy.Test' }
+$TestKey = "HKCU:\$env:NOTEPADDY_KEY"
+$env:NOTEPADDY_PINS_FROM = 'Notepaddy.Test.NoSuchList'
 Remove-Item $TestKey -Recurse -ErrorAction SilentlyContinue
 
 Add-Type -AssemblyName System.Drawing

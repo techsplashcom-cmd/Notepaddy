@@ -587,7 +587,7 @@ pub mod tests {
 
     #[test]
     fn a_folder_is_searched_in_order_and_skips_what_is_not_text() {
-        let dir = std::env::temp_dir().join(format!("renotepad_files_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("notepaddy_files_{}", std::process::id()));
         for d in ["sub", "node_modules"] {
             std::fs::create_dir_all(dir.join(d)).unwrap();
         }

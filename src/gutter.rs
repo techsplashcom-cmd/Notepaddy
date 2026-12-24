@@ -10,7 +10,7 @@ use windows_sys::Win32::Graphics::Gdi::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-const CLASS: &str = "RENotepadGutter";
+const CLASS: &str = "NotepaddyGutter";
 
 pub struct Gutter {
     pub hwnd: HWND,

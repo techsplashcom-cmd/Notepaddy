@@ -1,7 +1,7 @@
 //! Pure-Rust DOCX viewer: parses Word (.docx) OOXML archives directly via the
 //! existing `zip` and `quick-xml` dependencies (avoiding duplicate crate versions)
 //! and streams paragraphs, headings, bold/italic/underline runs, lists, headers,
-//! footnotes, and tables into RE:Notepad's RichEdit preview control.
+//! footnotes, and tables into Notepaddy's RichEdit preview control.
 
 use crate::markdown::Colors;
 use quick_xml::events::{BytesStart, Event};

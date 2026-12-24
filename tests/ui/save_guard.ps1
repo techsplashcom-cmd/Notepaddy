@@ -1,12 +1,12 @@
 # Saving must never silently clobber another program's edits.
 # Two tabs open (a.txt first, then b.txt forwarded in and made dirty).
-# While RENotepad stays focused (never reactivated), b.txt is changed on
+# While Notepaddy stays focused (never reactivated), b.txt is changed on
 # disk. Ctrl+S must then ask Reload / Keep mine / Cancel instead of
 # overwriting: Reload loads the disk text and drops ours, Cancel writes
 # nothing, Keep mine overwrites on purpose. A deleted file offers no
 # Reload, because there is nothing to reload.
-# Usage: pwsh tests/ui/save_guard.ps1 [-Exe target\release\RENotepad.exe]
-param([string]$Exe = (Join-Path $PSScriptRoot '..\..\target\debug\RENotepad.exe'))
+# Usage: pwsh tests/ui/save_guard.ps1 [-Exe target\release\Notepaddy.exe]
+param([string]$Exe = (Join-Path $PSScriptRoot '..\..\target\debug\Notepaddy.exe'))
 . "$PSScriptRoot\lib.ps1"
 
 Add-Type @'
@@ -33,7 +33,7 @@ public static class Guard {
 }
 '@
 
-$Dir = Join-Path $env:TEMP ('renotepad-save-guard-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$Dir = Join-Path $env:TEMP ('notepaddy-save-guard-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force $Dir | Out-Null
 $A = Join-Path $Dir 'a.txt'
 $B = Join-Path $Dir 'b.txt'
@@ -43,7 +43,7 @@ $script:failed = $false
 
 function Wait-Dialog($pid_) {
   for ($i = 0; $i -lt 50; $i++) {
-    $d = [Q]::Top($pid_, 'RENotepadDialog', [NullString]::Value)
+    $d = [Q]::Top($pid_, 'NotepaddyDialog', [NullString]::Value)
     if ($d -ne [IntPtr]::Zero) { return $d }
     Start-Sleep -Milliseconds 100
   }
@@ -60,19 +60,19 @@ function Bump($file, $text) {
 
 $p = Start-Process $Exe -ArgumentList "`"$A`"" -WindowStyle Hidden -PassThru
 try {
-  $main = Wait-Top $p.Id 'RENotepad' ([NullString]::Value); Start-Sleep -Milliseconds 300
-  Check 'a.txt opens in the first tab' (Title $main) 'a.txt - RENotepad'
+  $main = Wait-Top $p.Id 'Notepaddy' ([NullString]::Value); Start-Sleep -Milliseconds 300
+  Check 'a.txt opens in the first tab' (Title $main) 'a.txt - Notepaddy'
 
   $ack = [Guard]::SendOpenFiles($main, $B)
-  Check 'b.txt arrives as a second tab' "$ack $([Q]::CountEdits($main)) $(Title $main)" '1 2 b.txt - RENotepad'
+  Check 'b.txt arrives as a second tab' "$ack $([Q]::CountEdits($main)) $(Title $main)" '1 2 b.txt - Notepaddy'
   $e = [Q]::VisibleEdit($main)
   Type-Text $e 'MY EDIT'
-  Check 'b.txt tab is dirty after typing' (Title $main) '*b.txt - RENotepad'
+  Check 'b.txt tab is dirty after typing' (Title $main) '*b.txt - Notepaddy'
 
   Bump $B "disk version$BT`r$BT`n"
   Cmd $main 12
   Cmd $main 12
-  Check 'back on the dirty b.txt tab' (Title $main) '*b.txt - RENotepad'
+  Check 'back on the dirty b.txt tab' (Title $main) '*b.txt - Notepaddy'
 
   [Q]::PostMessageW($main, $WM_COMMAND, [IntPtr]4, [IntPtr]::Zero) | Out-Null
   $dlg = Wait-Dialog $p.Id

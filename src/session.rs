@@ -1,7 +1,7 @@
 //! Lightweight session restore and autosave for open tabs and unsaved buffers.
 //! Stores a compact manifest (`session.dat`) and per-tab UTF-8 buffer snapshots
-//! (`tab_<id>.utf8`) under `%LOCALAPPDATA%\RENotepad\session\` (or an isolated
-//! folder when running under `RENOTEPAD_KEY`).
+//! (`tab_<id>.utf8`) under `%LOCALAPPDATA%\Notepaddy\session\` (or an isolated
+//! folder when running under `NOTEPADDY_KEY`).
 //!
 //! Multi-window isolation: each process writes only inside its own
 //! `session/p{pid}/` subdirectory, so one window's save/prune/clear can never
@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use windows_sys::Win32::Storage::FileSystem::{ReplaceFileW, REPLACEFILE_IGNORE_MERGE_ERRORS};
 
-const HEADER: &str = "RENOTEPAD_SESSION_V1";
+const HEADER: &str = "NOTEPADDY_SESSION_V1";
 const MANIFEST_FILE: &str = "session.dat";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,15 +82,15 @@ pub struct SessionSnapshot {
     pub split: Option<SplitSnap>,
 }
 
-/// Default session directory under `%LOCALAPPDATA%\RENotepad\session`,
-/// isolated when running under the test registry hook (`RENOTEPAD_KEY`).
+/// Default session directory under `%LOCALAPPDATA%\Notepaddy\session`,
+/// isolated when running under the test registry hook (`NOTEPADDY_KEY`).
 /// In portable mode: the folder `session` next to the exe.
 pub fn default_session_dir() -> Option<PathBuf> {
     if let Some(dir) = crate::portable::dir() {
         return Some(dir.join("session"));
     }
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from)?;
-    let leaf = match std::env::var("RENOTEPAD_KEY") {
+    let leaf = match std::env::var("NOTEPADDY_KEY") {
         Ok(k) if !k.is_empty() => {
             let safe: String = k
                 .chars()
@@ -100,7 +100,7 @@ pub fn default_session_dir() -> Option<PathBuf> {
         }
         _ => "session".to_string(),
     };
-    Some(base.join("RENotepad").join(leaf))
+    Some(base.join("Notepaddy").join(leaf))
 }
 
 /// Per-process session subdirectory name for `pid` (`p{pid}`).
@@ -520,7 +520,7 @@ mod tests {
 
     fn temp_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "renotepad_session_test_{name}_{}",
+            "notepaddy_session_test_{name}_{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -605,7 +605,7 @@ mod tests {
     fn parse_rejects_bad_header_or_empty() {
         assert_eq!(parse_snapshot(""), None);
         assert_eq!(parse_snapshot("WRONG\nactive=0\n"), None);
-        assert_eq!(parse_snapshot("RENOTEPAD_SESSION_V1\nactive=0\n"), None);
+        assert_eq!(parse_snapshot("NOTEPADDY_SESSION_V1\nactive=0\n"), None);
     }
 
     #[test]
@@ -797,7 +797,7 @@ mod tests {
         assert_eq!(def.file_name().and_then(|s| s.to_str()), Some("session"));
         assert_eq!(
             def.parent().and_then(|p| p.file_name()).and_then(|s| s.to_str()),
-            Some("RENotepad")
+            Some("Notepaddy")
         );
 
         let dir = temp_dir("escape_and_clear");
@@ -886,7 +886,7 @@ mod tests {
 
     #[test]
     fn parse_legacy_v1_six_column_snapshot_defaults_selection_and_scroll() {
-        let legacy = "RENOTEPAD_SESSION_V1\nactive=0\ntab\t1\tutf8\t0\t42\t\tC:\\work\\old.txt\n";
+        let legacy = "NOTEPADDY_SESSION_V1\nactive=0\ntab\t1\tutf8\t0\t42\t\tC:\\work\\old.txt\n";
         let snap = parse_snapshot(legacy).expect("legacy v1 snapshot parses");
         assert_eq!(snap.tabs.len(), 1);
         assert_eq!(snap.tabs[0].caret, 42);

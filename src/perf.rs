@@ -197,7 +197,7 @@ mod tests {
 
         // Find in files: 5,000 small files in 50 folders, warm. The allocations are of
         // this thread only: the walk, with the names and paths of the files.
-        let dir = std::env::temp_dir().join(format!("renotepad_perf_files_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("notepaddy_perf_files_{}", std::process::id()));
         for i in 0..5000 {
             let d = dir.join(format!("d{}", i % 50));
             std::fs::create_dir_all(&d).unwrap();

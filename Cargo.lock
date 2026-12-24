@@ -493,6 +493,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "notepaddy"
+version = "0.29.0"
+dependencies = [
+ "calamine",
+ "embed-resource",
+ "flate2",
+ "lopdf",
+ "memchr",
+ "pulldown-cmark",
+ "quick-xml",
+ "regex-lite",
+ "windows",
+ "windows-core",
+ "windows-sys",
+ "zip",
+]
+
+[[package]]
 name = "pin-project-lite"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -554,24 +572,6 @@ name = "regex-lite"
 version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
-
-[[package]]
-name = "renotepad"
-version = "0.29.0"
-dependencies = [
- "calamine",
- "embed-resource",
- "flate2",
- "lopdf",
- "memchr",
- "pulldown-cmark",
- "quick-xml",
- "regex-lite",
- "windows",
- "windows-core",
- "windows-sys",
- "zip",
-]
 
 [[package]]
 name = "rustc_version"

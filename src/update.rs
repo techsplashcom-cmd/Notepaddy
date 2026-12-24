@@ -23,10 +23,10 @@ use windows_sys::Win32::System::Registry::{
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, SW_SHOWNORMAL, WM_APP};
 
-pub const REPO: &str = "nikkoxgonzales/RENotepad";
-const TRUSTED_REPO_PREFIX: &str = "https://github.com/nikkoxgonzales/RENotepad/";
+pub const REPO: &str = "techsplashcom-cmd/Notepaddy";
+const TRUSTED_REPO_PREFIX: &str = "https://github.com/techsplashcom-cmd/Notepaddy/";
 const INNO_UNINSTALL_KEY: &str =
-    r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{9562D408-3BDB-4707-8F3C-5AD893972561}_is1";
+    r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{6EDC7191-312E-4522-81FC-A016122551DB}_is1";
 const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
 
 /// Posted to the main window: wParam = 1 for a check the user asked for,
@@ -75,13 +75,13 @@ pub fn current_arch() -> Arch {
 /// Start a check; the answer arrives as WM_UPDATE_RESULT.
 pub fn check_async(hwnd: HWND, manual: bool) {
     // This fork never checks upstream; only the test hook turns the check on.
-    if std::env::var_os("RENOTEPAD_UPDATE_REPO").is_none() {
+    if std::env::var_os("NOTEPADDY_UPDATE_REPO").is_none() {
         return;
     }
     let target = hwnd as usize;
     std::thread::spawn(move || {
         // A test hook: point the check at another repo.
-        let repo = std::env::var("RENOTEPAD_UPDATE_REPO").unwrap_or_else(|_| REPO.to_string());
+        let repo = std::env::var("NOTEPADDY_UPDATE_REPO").unwrap_or_else(|_| REPO.to_string());
         let outcome = match latest(&repo) {
             Ok((tag, url)) if is_newer(&tag, current()) => Outcome::Available {
                 version: tag.trim_start_matches(['v', 'V']).to_string(),
@@ -223,9 +223,9 @@ pub fn asset_name(mode: InstallMode, version: &str, arch: Arch) -> String {
         Arch::Arm64 => "-arm64",
     };
     match mode {
-        InstallMode::Portable => format!("RENotepad-{ver}{suffix}-portable.zip"),
+        InstallMode::Portable => format!("Notepaddy-{ver}{suffix}-portable.zip"),
         InstallMode::PerUserInstaller | InstallMode::AllUsersInstaller => {
-            format!("RENotepad-{ver}{suffix}-setup.exe")
+            format!("Notepaddy-{ver}{suffix}-setup.exe")
         }
     }
 }
@@ -383,7 +383,7 @@ pub fn cmd_escape_value(s: &str) -> String {
     s.replace(['\r', '\n', '\0', '"'], "").replace('%', "%%")
 }
 
-/// Generate the self-contained PowerShell updater script (`%TEMP%\renotepad-update-<pid>.ps1`).
+/// Generate the self-contained PowerShell updater script (`%TEMP%\notepaddy-update-<pid>.ps1`).
 pub fn build_ps1_script(plan: &UpdaterPlan) -> String {
     let mode_str = match plan.mode {
         InstallMode::PerUserInstaller => "per-user",
@@ -400,7 +400,7 @@ pub fn build_ps1_script(plan: &UpdaterPlan) -> String {
     let trusted_q = ps_single_quote(TRUSTED_REPO_PREFIX);
 
     format!(
-        r#"# RE:Notepad self-contained updater
+        r#"# Notepaddy self-contained updater
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
@@ -415,15 +415,15 @@ $ReleasePageUrl = {rel_url_q}
 $CmdScriptPath  = {cmd_q}
 $TrustedPrefix  = {trusted_q}
 
-$Host.UI.RawUI.WindowTitle = "RE:Notepad Updater v$TargetVersion"
+$Host.UI.RawUI.WindowTitle = "Notepaddy Updater v$TargetVersion"
 
 try {{
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 }} catch {{}}
 
-function Write-Step([string]$Msg) {{ Write-Host "[RENotepad] $Msg" -ForegroundColor Cyan }}
-function Write-Ok([string]$Msg)   {{ Write-Host "[RENotepad] $Msg" -ForegroundColor Green }}
-function Write-Err([string]$Msg)  {{ Write-Host "[RENotepad] ERROR: $Msg" -ForegroundColor Red }}
+function Write-Step([string]$Msg) {{ Write-Host "[Notepaddy] $Msg" -ForegroundColor Cyan }}
+function Write-Ok([string]$Msg)   {{ Write-Host "[Notepaddy] $Msg" -ForegroundColor Green }}
+function Write-Err([string]$Msg)  {{ Write-Host "[Notepaddy] ERROR: $Msg" -ForegroundColor Red }}
 
 function Assert-TrustedUrl([string]$Url) {{
   if (-not $Url.StartsWith($TrustedPrefix, [System.StringComparison]::Ordinal)) {{
@@ -443,7 +443,7 @@ function Get-ExpectedHash([string]$SumsPath, [string]$Name) {{
   return $null
 }}
 
-$tmpDir = Join-Path $env:TEMP ("renotepad-upd-$TargetPid-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$tmpDir = Join-Path $env:TEMP ("notepaddy-upd-$TargetPid-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $bakPath = "$ExePath.bak"
 $movedToBak = $false
 $ui = New-Progress $TargetVersion
@@ -456,7 +456,7 @@ function Restore-OldExe {{
 }}
 
 try {{
-  if (-not $ui.On) {{ Write-Step "Updating RE:Notepad to v$TargetVersion ($Mode)..." }}
+  if (-not $ui.On) {{ Write-Step "Updating Notepaddy to v$TargetVersion ($Mode)..." }}
   Assert-TrustedUrl $AssetUrl
   Assert-TrustedUrl $SumsUrl
 
@@ -481,7 +481,7 @@ try {{
   $ui.Detail = 'SHA-256'
   if (-not $ui.On) {{ Write-Ok "SHA-256 verified." }}
 
-  Set-Step $ui 'Closing RE:Notepad' "Waiting for RE:Notepad (PID $TargetPid) to close..."
+  Set-Step $ui 'Closing Notepaddy' "Waiting for Notepaddy (PID $TargetPid) to close..."
   $deadline = (Get-Date).AddSeconds(30)
   while ((Get-Date) -lt $deadline) {{
     $proc = Get-Process -Id $TargetPid -ErrorAction SilentlyContinue
@@ -490,7 +490,7 @@ try {{
     Start-Sleep -Milliseconds 30
   }}
   if (Get-Process -Id $TargetPid -ErrorAction SilentlyContinue) {{
-    throw "Timed out waiting for RE:Notepad (PID $TargetPid) to exit."
+    throw "Timed out waiting for Notepaddy (PID $TargetPid) to exit."
   }}
   Start-Sleep -Milliseconds 300
 
@@ -501,8 +501,8 @@ try {{
     if ($code -ne 0) {{
       throw "Installer exited with code $code."
     }}
-    Set-Step $ui 'Starting RE:Notepad' "Update installed. Relaunching RE:Notepad..." Green
-    $launchExe = if (Test-Path -LiteralPath $ExePath) {{ $ExePath }} else {{ Join-Path $env:LOCALAPPDATA 'Programs\RENotepad\RENotepad.exe' }}
+    Set-Step $ui 'Starting Notepaddy' "Update installed. Relaunching Notepaddy..." Green
+    $launchExe = if (Test-Path -LiteralPath $ExePath) {{ $ExePath }} else {{ Join-Path $env:LOCALAPPDATA 'Programs\Notepaddy\Notepaddy.exe' }}
     if (Test-Path -LiteralPath $launchExe) {{
       Start-Process -FilePath $launchExe
     }}
@@ -512,7 +512,7 @@ try {{
     if ($code -ne 0) {{
       throw "Installer exited with code $code."
     }}
-    Set-Step $ui 'Starting RE:Notepad' "Update installed. Relaunching RE:Notepad..." Green
+    Set-Step $ui 'Starting Notepaddy' "Update installed. Relaunching Notepaddy..." Green
     if (Test-Path -LiteralPath $ExePath) {{
       Start-Process -FilePath $ExePath
     }}
@@ -520,9 +520,9 @@ try {{
     Set-Step $ui 'Installing' "Extracting portable archive..."
     $extractDir = Join-Path $tmpDir 'extract'
     Expand-Archive -LiteralPath $assetPath -DestinationPath $extractDir -Force
-    $srcExe = Get-ChildItem -LiteralPath $extractDir -Filter 'RENotepad.exe' -Recurse | Select-Object -First 1
+    $srcExe = Get-ChildItem -LiteralPath $extractDir -Filter 'Notepaddy.exe' -Recurse | Select-Object -First 1
     if (-not $srcExe) {{
-      throw "RENotepad.exe not found inside $AssetName."
+      throw "Notepaddy.exe not found inside $AssetName."
     }}
     Set-Step $ui 'Installing' "Backing up current executable and swapping in v$TargetVersion..."
     if (Test-Path -LiteralPath $bakPath) {{
@@ -551,13 +551,13 @@ try {{
       $targetDir = Split-Path -Parent $ExePath
       Copy-Item -LiteralPath $licenseFile.FullName -Destination (Join-Path $targetDir $licenseFile.Name) -Force -ErrorAction SilentlyContinue
     }}
-    Set-Step $ui 'Starting RE:Notepad' "Portable update complete. Relaunching RE:Notepad..." Green
+    Set-Step $ui 'Starting Notepaddy' "Portable update complete. Relaunching Notepaddy..." Green
     Start-Process -FilePath $ExePath
   }}
   Stop-Progress $ui
   if ($ui.On) {{
     Write-Host ''
-    Write-Host "  RE:Notepad v$TargetVersion is ready." -ForegroundColor Green
+    Write-Host "  Notepaddy v$TargetVersion is ready." -ForegroundColor Green
     Write-Host "  Place: $ExePath"
     # The app runs already. This window closes after a moment to read.
     Start-Sleep -Milliseconds 1500
@@ -567,7 +567,7 @@ try {{
   Restore-OldExe
   try {{ Stop-Progress $ui $failure }} catch {{}}
   if (-not $ui.On) {{ Write-Err $failure }}
-  Write-Host "[RENotepad] Opening GitHub Releases page in your browser..." -ForegroundColor Yellow
+  Write-Host "[Notepaddy] Opening GitHub Releases page in your browser..." -ForegroundColor Yellow
   try {{
     Start-Process -FilePath $ReleasePageUrl
   }} catch {{}}
@@ -590,17 +590,17 @@ try {{
     )
 }
 
-/// The functions of install.ps1 that show the logo and the live line. The
+/// The functions of progress.ps1 that show the logo and the live line. The
 /// updater script gets the same text, so that there is one source.
 fn progress_functions() -> &'static str {
-    const INSTALL_PS1: &str = include_str!("../install.ps1");
+    const INSTALL_PS1: &str = include_str!("progress.ps1");
     const END: &str = "#endregion progress display";
-    let from = INSTALL_PS1.find("#region progress display").expect("the region in install.ps1");
+    let from = INSTALL_PS1.find("#region progress display").expect("the region in progress.ps1");
     let to = INSTALL_PS1.find(END).expect("its end") + END.len();
     &INSTALL_PS1[from..to]
 }
 
-/// Generate the pure `cmd.exe` fallback script (`%TEMP%\renotepad-update-<pid>.cmd`).
+/// Generate the pure `cmd.exe` fallback script (`%TEMP%\notepaddy-update-<pid>.cmd`).
 pub fn build_cmd_script(plan: &UpdaterPlan) -> String {
     let mode_str = match plan.mode {
         InstallMode::PerUserInstaller => "per-user",
@@ -618,23 +618,23 @@ pub fn build_cmd_script(plan: &UpdaterPlan) -> String {
 rem ASCII only: cmd.exe reads a script by its byte offset, so another letter in it
 rem can send it to a wrong line. The paths come in the environment (cmd_env).
 setlocal EnableExtensions
-title RE:Notepad Updater v{ver}
+title Notepaddy Updater v{ver}
 
 set "TARGET_PID={pid}"
 set "MODE={mode_str}"
 set "TARGET_VERSION={ver}"
-set "EXE_PATH=%RENOTEPAD_UPDATE_EXE%"
+set "EXE_PATH=%NOTEPADDY_UPDATE_EXE%"
 set "ASSET_NAME={asset}"
 set "ASSET_URL={asset_url}"
 set "SUMS_URL={sums_url}"
 set "RELEASE_PAGE_URL={rel_url}"
-set "PS1_PATH=%RENOTEPAD_UPDATE_PS1%"
-set "TMP_DIR=%TEMP%\renotepad-upd-%TARGET_PID%"
+set "PS1_PATH=%NOTEPADDY_UPDATE_PS1%"
+set "TMP_DIR=%TEMP%\notepaddy-upd-%TARGET_PID%"
 set "BAK_PATH=%EXE_PATH%.bak"
 set "MOVED_BAK=0"
 set "ERR_MSG=Update failed."
 
-echo [RENotepad] Updating RE:Notepad to v%TARGET_VERSION% (%MODE%)...
+echo [Notepaddy] Updating Notepaddy to v%TARGET_VERSION% (%MODE%)...
 
 echo %ASSET_URL% | findstr /B /C:"{trusted}" >nul || (
   set "ERR_MSG=Refusing to download from untrusted asset URL."
@@ -650,14 +650,14 @@ where curl.exe >nul 2>&1 || (
   goto :fail
 )
 
-echo [RENotepad] Waiting for RE:Notepad (PID %TARGET_PID%) to close...
+echo [Notepaddy] Waiting for Notepaddy (PID %TARGET_PID%) to close...
 set /a WAIT_TRIES=0
 :wait_loop
 tasklist /FI "PID eq %TARGET_PID%" 2>nul | findstr /R /C:" %TARGET_PID% " >nul
 if errorlevel 1 goto :wait_done
 set /a WAIT_TRIES+=1
 if %WAIT_TRIES% GEQ 30 (
-  set "ERR_MSG=Timed out waiting for RE:Notepad to exit."
+  set "ERR_MSG=Timed out waiting for Notepaddy to exit."
   goto :fail
 )
 timeout /t 1 /nobreak >nul
@@ -673,13 +673,13 @@ mkdir "%TMP_DIR%" || (
 set "ASSET_PATH=%TMP_DIR%\%ASSET_NAME%"
 set "SUMS_PATH=%TMP_DIR%\SHA256SUMS.txt"
 
-echo [RENotepad] Downloading %ASSET_NAME%...
+echo [Notepaddy] Downloading %ASSET_NAME%...
 curl.exe -fSL --retry 2 -o "%ASSET_PATH%" "%ASSET_URL%" || (
   set "ERR_MSG=Failed to download %ASSET_NAME%."
   goto :fail
 )
 
-echo [RENotepad] Downloading SHA256SUMS.txt...
+echo [Notepaddy] Downloading SHA256SUMS.txt...
 curl.exe -fSL --retry 2 -o "%SUMS_PATH%" "%SUMS_URL%" || (
   set "ERR_MSG=Failed to download SHA256SUMS.txt."
   goto :fail
@@ -703,10 +703,10 @@ if /i not "%ACTUAL_HASH%"=="%EXPECTED_HASH%" (
   set "ERR_MSG=SHA-256 verification failed for %ASSET_NAME%."
   goto :fail
 )
-echo [RENotepad] SHA-256 verified.
+echo [Notepaddy] SHA-256 verified.
 
 if /i "%MODE%"=="per-user" (
-  echo [RENotepad] Installing update silently...
+  echo [Notepaddy] Installing update silently...
   "%ASSET_PATH%" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /CURRENTUSER
   if errorlevel 1 (
     set "ERR_MSG=Installer failed."
@@ -717,7 +717,7 @@ if /i "%MODE%"=="per-user" (
 )
 
 if /i "%MODE%"=="all-users" (
-  echo [RENotepad] Launching installer...
+  echo [Notepaddy] Launching installer...
   "%ASSET_PATH%" /SP- /NORESTART
   if errorlevel 1 (
     set "ERR_MSG=Installer failed."
@@ -738,27 +738,27 @@ tar.exe -xf "%ASSET_PATH%" -C "%TMP_DIR%\extract" || (
 )
 
 set "NEW_EXE="
-for /r "%TMP_DIR%\extract" %%F in (RENotepad.exe) do (
+for /r "%TMP_DIR%\extract" %%F in (Notepaddy.exe) do (
   if exist "%%F" if not defined NEW_EXE set "NEW_EXE=%%F"
 )
 if not defined NEW_EXE (
-  set "ERR_MSG=RENotepad.exe not found inside %ASSET_NAME%."
+  set "ERR_MSG=Notepaddy.exe not found inside %ASSET_NAME%."
   goto :fail
 )
 
 if exist "%BAK_PATH%" del /f /q "%BAK_PATH%" >nul 2>&1
 move /y "%EXE_PATH%" "%BAK_PATH%" >nul || (
-  set "ERR_MSG=Could not back up current RENotepad.exe."
+  set "ERR_MSG=Could not back up current Notepaddy.exe."
   goto :fail
 )
 set "MOVED_BAK=1"
 move /y "%NEW_EXE%" "%EXE_PATH%" >nul || (
-  set "ERR_MSG=Could not replace RENotepad.exe."
+  set "ERR_MSG=Could not replace Notepaddy.exe."
   goto :fail
 )
 set "MOVED_BAK=0"
 del /f /q "%BAK_PATH%" >nul 2>&1
-echo [RENotepad] Portable update complete. Relaunching RE:Notepad...
+echo [Notepaddy] Portable update complete. Relaunching Notepaddy...
 start "" "%EXE_PATH%"
 goto :cleanup_ok
 
@@ -766,8 +766,8 @@ goto :cleanup_ok
 if "%MOVED_BAK%"=="1" (
   if exist "%BAK_PATH%" if not exist "%EXE_PATH%" move /y "%BAK_PATH%" "%EXE_PATH%" >nul 2>&1
 )
-echo [RENotepad] ERROR: %ERR_MSG%
-echo [RENotepad] Opening GitHub Releases page in your browser...
+echo [Notepaddy] ERROR: %ERR_MSG%
+echo [Notepaddy] Opening GitHub Releases page in your browser...
 start "" "%RELEASE_PAGE_URL%"
 timeout /t 6 /nobreak >nul
 if exist "%TMP_DIR%" rmdir /s /q "%TMP_DIR%" >nul 2>&1
@@ -788,7 +788,7 @@ exit /b 0
 
 /// The paths for the .cmd script: a folder can have any letter in its name.
 fn cmd_env(plan: &UpdaterPlan) -> [(&'static str, &std::path::Path); 2] {
-    [("RENOTEPAD_UPDATE_EXE", &plan.exe_path), ("RENOTEPAD_UPDATE_PS1", &plan.ps1_path)]
+    [("NOTEPADDY_UPDATE_EXE", &plan.exe_path), ("NOTEPADDY_UPDATE_PS1", &plan.ps1_path)]
 }
 
 fn open_url_shell(hwnd: HWND, url: &str) {
@@ -809,7 +809,7 @@ fn spawn_console(program: &str, args: &[&str], env: &[(&str, &std::path::Path)])
 /// fallback chain (`pwsh` -> `powershell` -> `cmd`).
 ///
 /// Returns `true` only if an external updater process was successfully started
-/// (meaning the caller should now close this `RENotepad.exe` window).
+/// (meaning the caller should now close this `Notepaddy.exe` window).
 /// On any failure, opens the GitHub Releases page directly via `ShellExecuteW`
 /// and returns `false` so the current window stays open.
 pub fn launch_updater(hwnd: HWND, tag: &str, version: &str, release_page: &str) -> bool {
@@ -826,8 +826,8 @@ pub fn launch_updater(hwnd: HWND, tag: &str, version: &str, release_page: &str) 
     };
     let pid = std::process::id();
     let temp_dir = std::env::temp_dir();
-    let ps1_path = temp_dir.join(format!("renotepad-update-{pid}.ps1"));
-    let cmd_path = temp_dir.join(format!("renotepad-update-{pid}.cmd"));
+    let ps1_path = temp_dir.join(format!("notepaddy-update-{pid}.ps1"));
+    let cmd_path = temp_dir.join(format!("notepaddy-update-{pid}.cmd"));
 
     let plan = UpdaterPlan {
         pid,
@@ -913,7 +913,7 @@ impl Drop for Handle {
 fn head_or_get_redirect(host: &str, path: &str, method: &str) -> Result<Option<String>, String> {
     let fail = |what: &str| format!("{what} failed (error {}).", unsafe { GetLastError() });
     unsafe {
-        let agent = wide(&format!("RENotepad/{}", current()));
+        let agent = wide(&format!("Notepaddy/{}", current()));
         let session = Handle(WinHttpOpen(agent.as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, std::ptr::null(), std::ptr::null(), 0));
         if session.0.is_null() {
             return Err(fail("Starting WinHTTP"));
@@ -978,7 +978,7 @@ fn head_or_get_redirect(host: &str, path: &str, method: &str) -> Result<Option<S
 fn get(host: &str, path: &str) -> Result<String, String> {
     let fail = |what: &str| format!("{what} failed (error {}).", unsafe { GetLastError() });
     unsafe {
-        let agent = wide(&format!("RENotepad/{}", current()));
+        let agent = wide(&format!("Notepaddy/{}", current()));
         let session = Handle(WinHttpOpen(agent.as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, std::ptr::null(), std::ptr::null(), 0));
         if session.0.is_null() {
             return Err(fail("Starting WinHTTP"));
@@ -1061,31 +1061,31 @@ mod tests {
     fn redirect_location_parsing_and_validation() {
         // Standard absolute GitHub redirect
         let parsed = parse_redirect_location(
-            "https://github.com/nikkoxgonzales/RENotepad/releases/tag/v0.20.0",
+            "https://github.com/techsplashcom-cmd/Notepaddy/releases/tag/v0.20.0",
             REPO,
         );
         assert_eq!(
             parsed,
             Some((
                 "v0.20.0".to_string(),
-                "https://github.com/nikkoxgonzales/RENotepad/releases/tag/v0.20.0".to_string()
+                "https://github.com/techsplashcom-cmd/Notepaddy/releases/tag/v0.20.0".to_string()
             ))
         );
 
         // Relative path with query/fragment and case-insensitive repo match
         let parsed_rel = parse_redirect_location(
-            "/NikkoXGonzales/renotepad/releases/tag/v1.2.3?utm=1#notes",
+            "/NikkoXGonzales/notepaddy/releases/tag/v1.2.3?utm=1#notes",
             REPO,
         );
         assert_eq!(
             parsed_rel,
             Some((
                 "v1.2.3".to_string(),
-                "https://github.com/NikkoXGonzales/renotepad/releases/tag/v1.2.3".to_string()
+                "https://github.com/NikkoXGonzales/notepaddy/releases/tag/v1.2.3".to_string()
             ))
         );
 
-        // Alternate repo (RENOTEPAD_UPDATE_REPO hook)
+        // Alternate repo (NOTEPADDY_UPDATE_REPO hook)
         let parsed_alt = parse_redirect_location(
             "https://github.com/microsoft/terminal/releases/tag/v1.22.0",
             "microsoft/terminal",
@@ -1100,28 +1100,28 @@ mod tests {
 
         // Invalid / missing / spoofed headers
         assert_eq!(parse_redirect_location("", REPO), None);
-        assert_eq!(parse_redirect_location("https://github.com/nikkoxgonzales/RENotepad/releases", REPO), None);
-        assert_eq!(parse_redirect_location("https://github.com/nikkoxgonzales/RENotepad/releases/tag/", REPO), None);
-        assert_eq!(parse_redirect_location("https://github.com.evil.example/nikkoxgonzales/RENotepad/releases/tag/v1.0.0", REPO), None);
-        assert_eq!(parse_redirect_location("//evil.example/nikkoxgonzales/RENotepad/releases/tag/v1.0.0", REPO), None);
+        assert_eq!(parse_redirect_location("https://github.com/techsplashcom-cmd/Notepaddy/releases", REPO), None);
+        assert_eq!(parse_redirect_location("https://github.com/techsplashcom-cmd/Notepaddy/releases/tag/", REPO), None);
+        assert_eq!(parse_redirect_location("https://github.com.evil.example/techsplashcom-cmd/Notepaddy/releases/tag/v1.0.0", REPO), None);
+        assert_eq!(parse_redirect_location("//evil.example/techsplashcom-cmd/Notepaddy/releases/tag/v1.0.0", REPO), None);
         assert_eq!(parse_redirect_location("https://github.com/other/repo/releases/tag/v1.0.0", REPO), None);
-        assert_eq!(parse_redirect_location("https://github.com/nikkoxgonzales/RENotepad/releases/tag/v1.0.0;calc", REPO), None);
-        assert_eq!(parse_redirect_location("https://github.com/nikkoxgonzales/RENotepad/releases/tag/..\\evil", REPO), None);
+        assert_eq!(parse_redirect_location("https://github.com/techsplashcom-cmd/Notepaddy/releases/tag/v1.0.0;calc", REPO), None);
+        assert_eq!(parse_redirect_location("https://github.com/techsplashcom-cmd/Notepaddy/releases/tag/..\\evil", REPO), None);
     }
 
     #[test]
     fn trusted_download_url_enforces_official_repo() {
-        assert!(is_trusted_download_url("https://github.com/nikkoxgonzales/RENotepad/releases/download/v0.20.0/RENotepad-0.20.0-setup.exe"));
-        assert!(is_trusted_download_url("https://github.com/nikkoxgonzales/RENotepad/releases/download/v0.20.0/SHA256SUMS.txt"));
+        assert!(is_trusted_download_url("https://github.com/techsplashcom-cmd/Notepaddy/releases/download/v0.20.0/Notepaddy-0.20.0-setup.exe"));
+        assert!(is_trusted_download_url("https://github.com/techsplashcom-cmd/Notepaddy/releases/download/v0.20.0/SHA256SUMS.txt"));
         assert!(!is_trusted_download_url("https://github.com/microsoft/terminal/releases/download/v1.0/x.exe"));
-        assert!(!is_trusted_download_url("https://github.com.evil.example/nikkoxgonzales/RENotepad/x.exe"));
-        assert!(!is_trusted_download_url("https://github.com/nikkoxgonzales/RENotepad/releases/download/v0.20.0/../evil.exe"));
-        assert!(!is_trusted_download_url("https://github.com/nikkoxgonzales/RENotepad/releases/download/v0.20.0/a b.exe"));
+        assert!(!is_trusted_download_url("https://github.com.evil.example/techsplashcom-cmd/Notepaddy/x.exe"));
+        assert!(!is_trusted_download_url("https://github.com/techsplashcom-cmd/Notepaddy/releases/download/v0.20.0/../evil.exe"));
+        assert!(!is_trusted_download_url("https://github.com/techsplashcom-cmd/Notepaddy/releases/download/v0.20.0/a b.exe"));
 
         let (asset, url, sums) = download_urls("v0.20.0", "0.20.0", InstallMode::Portable, Arch::Arm64).unwrap();
-        assert_eq!(asset, "RENotepad-0.20.0-arm64-portable.zip");
-        assert_eq!(url, "https://github.com/nikkoxgonzales/RENotepad/releases/download/v0.20.0/RENotepad-0.20.0-arm64-portable.zip");
-        assert_eq!(sums, "https://github.com/nikkoxgonzales/RENotepad/releases/download/v0.20.0/SHA256SUMS.txt");
+        assert_eq!(asset, "Notepaddy-0.20.0-arm64-portable.zip");
+        assert_eq!(url, "https://github.com/techsplashcom-cmd/Notepaddy/releases/download/v0.20.0/Notepaddy-0.20.0-arm64-portable.zip");
+        assert_eq!(sums, "https://github.com/techsplashcom-cmd/Notepaddy/releases/download/v0.20.0/SHA256SUMS.txt");
         assert!(download_urls("v0.20.0;calc", "0.20.0", InstallMode::Portable, Arch::X64).is_err());
     }
 
@@ -1133,78 +1133,78 @@ mod tests {
         ];
 
         // Per-user Inno Setup install
-        let per_user_dir = PathBuf::from(r"D:\LocalAppData\Programs\RENotepad\");
-        let per_user_exe = PathBuf::from(r"d:\localappdata\programs\renotepad\RENotepad.exe");
+        let per_user_dir = PathBuf::from(r"D:\LocalAppData\Programs\Notepaddy\");
+        let per_user_exe = PathBuf::from(r"d:\localappdata\programs\notepaddy\Notepaddy.exe");
         assert_eq!(
             detect_install_mode_from(&per_user_exe, Some(&per_user_dir), None, &pf),
             InstallMode::PerUserInstaller
         );
 
         // All-users via HKLM Inno key
-        let hklm_dir = PathBuf::from(r"D:\Apps\RENotepad");
-        let hklm_exe = PathBuf::from(r"D:\Apps\RENotepad\RENotepad.exe");
+        let hklm_dir = PathBuf::from(r"D:\Apps\Notepaddy");
+        let hklm_exe = PathBuf::from(r"D:\Apps\Notepaddy\Notepaddy.exe");
         assert_eq!(
             detect_install_mode_from(&hklm_exe, None, Some(&hklm_dir), &pf),
             InstallMode::AllUsersInstaller
         );
 
         // All-users via Program Files path even without registry key
-        let pf_exe = PathBuf::from(r"C:\Program Files\RENotepad\RENotepad.exe");
+        let pf_exe = PathBuf::from(r"C:\Program Files\Notepaddy\Notepaddy.exe");
         assert_eq!(
             detect_install_mode_from(&pf_exe, None, None, &pf),
             InstallMode::AllUsersInstaller
         );
 
         // Portable in arbitrary folder (not matching Inno keys or Program Files)
-        let portable_exe = PathBuf::from(r"D:\Portable Apps\RENotepad\RENotepad.exe");
+        let portable_exe = PathBuf::from(r"D:\Portable Apps\Notepaddy\Notepaddy.exe");
         assert_eq!(
             detect_install_mode_from(&portable_exe, Some(&per_user_dir), Some(&hklm_dir), &pf),
             InstallMode::Portable
         );
 
         // Folder starting with "Program Files" prefix but not actually inside it -> Portable
-        let tricky_exe = PathBuf::from(r"C:\Program Files Custom\RENotepad\RENotepad.exe");
+        let tricky_exe = PathBuf::from(r"C:\Program Files Custom\Notepaddy\Notepaddy.exe");
         assert_eq!(
             detect_install_mode_from(&tricky_exe, None, None, &pf),
             InstallMode::Portable
         );
 
         // Asset names for x64 and arm64
-        assert_eq!(asset_name(InstallMode::PerUserInstaller, "v0.20.0", Arch::X64), "RENotepad-0.20.0-setup.exe");
-        assert_eq!(asset_name(InstallMode::AllUsersInstaller, "0.20.0", Arch::Arm64), "RENotepad-0.20.0-arm64-setup.exe");
-        assert_eq!(asset_name(InstallMode::Portable, "0.20.0", Arch::X64), "RENotepad-0.20.0-portable.zip");
-        assert_eq!(asset_name(InstallMode::Portable, "v0.20.0", Arch::Arm64), "RENotepad-0.20.0-arm64-portable.zip");
+        assert_eq!(asset_name(InstallMode::PerUserInstaller, "v0.20.0", Arch::X64), "Notepaddy-0.20.0-setup.exe");
+        assert_eq!(asset_name(InstallMode::AllUsersInstaller, "0.20.0", Arch::Arm64), "Notepaddy-0.20.0-arm64-setup.exe");
+        assert_eq!(asset_name(InstallMode::Portable, "0.20.0", Arch::X64), "Notepaddy-0.20.0-portable.zip");
+        assert_eq!(asset_name(InstallMode::Portable, "v0.20.0", Arch::Arm64), "Notepaddy-0.20.0-arm64-portable.zip");
     }
 
     #[test]
     fn script_generation_escapes_special_paths_and_preserves_fallbacks() {
-        let tricky_exe = PathBuf::from(r"D:\My Tools (v2)\Bob's $App & 100%\RENotepad.exe");
+        let tricky_exe = PathBuf::from(r"D:\My Tools (v2)\Bob's $App & 100%\Notepaddy.exe");
         let plan = UpdaterPlan {
             pid: 4242,
             mode: InstallMode::Portable,
             version: "0.20.0".into(),
             exe_path: tricky_exe,
-            asset_name: "RENotepad-0.20.0-portable.zip".into(),
-            asset_url: "https://github.com/nikkoxgonzales/RENotepad/releases/download/v0.20.0/RENotepad-0.20.0-portable.zip".into(),
-            sums_url: "https://github.com/nikkoxgonzales/RENotepad/releases/download/v0.20.0/SHA256SUMS.txt".into(),
-            release_page_url: "https://github.com/nikkoxgonzales/RENotepad/releases/tag/v0.20.0".into(),
-            ps1_path: PathBuf::from(r"D:\Temp Dir\Bob's Temp\renotepad-update-4242.ps1"),
-            cmd_path: PathBuf::from(r"D:\Temp Dir\Bob's Temp\renotepad-update-4242.cmd"),
+            asset_name: "Notepaddy-0.20.0-portable.zip".into(),
+            asset_url: "https://github.com/techsplashcom-cmd/Notepaddy/releases/download/v0.20.0/Notepaddy-0.20.0-portable.zip".into(),
+            sums_url: "https://github.com/techsplashcom-cmd/Notepaddy/releases/download/v0.20.0/SHA256SUMS.txt".into(),
+            release_page_url: "https://github.com/techsplashcom-cmd/Notepaddy/releases/tag/v0.20.0".into(),
+            ps1_path: PathBuf::from(r"D:\Temp Dir\Bob's Temp\notepaddy-update-4242.ps1"),
+            cmd_path: PathBuf::from(r"D:\Temp Dir\Bob's Temp\notepaddy-update-4242.cmd"),
         };
 
         // PowerShell single-quote escaping doubles apostrophes and prevents $ expansion
         assert_eq!(ps_single_quote("Bob's $App"), "'Bob''s $App'");
         let ps1 = build_ps1_script(&plan);
-        assert!(ps1.contains(r"'D:\My Tools (v2)\Bob''s $App & 100%\RENotepad.exe'"));
+        assert!(ps1.contains(r"'D:\My Tools (v2)\Bob''s $App & 100%\Notepaddy.exe'"));
         assert!(ps1.contains("$TargetPid      = 4242"));
         assert!(ps1.contains("$Mode           = 'portable'"));
         assert!(ps1.contains("SHA256SUMS.txt"));
         assert!(ps1.contains(r"^\s*([0-9a-fA-F]{64})\s+\*?(.+?)\s*$"));
-        assert!(ps1.contains("https://github.com/nikkoxgonzales/RENotepad/"));
+        assert!(ps1.contains("https://github.com/techsplashcom-cmd/Notepaddy/"));
         assert!(ps1.contains("Start-Process -FilePath $ReleasePageUrl"));
         assert!(ps1.contains("$bakPath"));
         assert!(ps1.contains("function New-Progress("));
-        assert!(!ps1.contains("Get-HostArch"), "only the region of install.ps1");
+        assert!(!ps1.contains("Get-HostArch"), "only the region of progress.ps1");
 
         // CMD escaping doubles % and keeps fallback browser launch
         assert_eq!(cmd_escape_value("100% \"ok\""), "100%% ok");
@@ -1212,12 +1212,12 @@ mod tests {
         assert!(!cmd.contains("EnableDelayedExpansion"));
         assert!(cmd.contains(r#"if exist "%%F" if not defined NEW_EXE set "NEW_EXE=%%F""#));
         // Any letter in the path: it is not in the script, which stays ASCII.
-        let plan = UpdaterPlan { exe_path: PathBuf::from("D:\\caf\u{E9} \u{65E5}\\RENotepad.exe"), ..plan };
+        let plan = UpdaterPlan { exe_path: PathBuf::from("D:\\caf\u{E9} \u{65E5}\\Notepaddy.exe"), ..plan };
         let cmd = build_cmd_script(&plan);
         assert!(cmd.is_ascii());
-        assert!(cmd.contains(r#"set "EXE_PATH=%RENOTEPAD_UPDATE_EXE%""#));
-        assert_eq!(cmd_env(&plan)[0], ("RENOTEPAD_UPDATE_EXE", plan.exe_path.as_path()));
-        assert!(cmd.contains(r#"set "RELEASE_PAGE_URL=https://github.com/nikkoxgonzales/RENotepad/releases/tag/v0.20.0""#));
+        assert!(cmd.contains(r#"set "EXE_PATH=%NOTEPADDY_UPDATE_EXE%""#));
+        assert_eq!(cmd_env(&plan)[0], ("NOTEPADDY_UPDATE_EXE", plan.exe_path.as_path()));
+        assert!(cmd.contains(r#"set "RELEASE_PAGE_URL=https://github.com/techsplashcom-cmd/Notepaddy/releases/tag/v0.20.0""#));
         assert!(cmd.contains(r#"start "" "%RELEASE_PAGE_URL%""#));
         assert!(cmd.contains("SHA256SUMS.txt"));
     }

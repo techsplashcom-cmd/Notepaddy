@@ -65,7 +65,7 @@ pub const WM_PDF_CMD: u32 = WM_APP + 52;
 const WM_PDF_COMMIT_TEXT: u32 = WM_APP + 30;
 const WM_PDF_CANCEL_TEXT: u32 = WM_APP + 31;
 
-const CLASS: &str = "RENotepadPdfView";
+const CLASS: &str = "NotepaddyPdfView";
 const MIN_ZOOM: f64 = 0.25;
 const MAX_ZOOM: f64 = 8.0; // >400% crisp vector zoom
 const PAGE_GAP: i32 = 16;
@@ -479,7 +479,7 @@ type PdfCreateRendererFn = unsafe extern "system" fn(
 ) -> i32;
 
 /// Dynamically loads `PdfCreateRenderer` from `windows.data.pdf.dll` at runtime so
-/// `RENotepad.exe` does not statically import `windows.data.pdf.dll` (which may be
+/// `Notepaddy.exe` does not statically import `windows.data.pdf.dll` (which may be
 /// absent on Windows 10 LTSC or stripped 22H2 installations).
 fn load_pdf_create_renderer_from(
     dll_name: &str,
@@ -3794,7 +3794,7 @@ mod tests {
     #[test]
     fn dynamic_loader_reports_missing_dll() {
         let err = load_pdf_create_renderer_from(
-            "nonexistent_renotepad_pdf_dll_17.dll",
+            "nonexistent_notepaddy_pdf_dll_17.dll",
             PDF_CREATE_RENDERER_PROC,
         )
         .unwrap_err();
@@ -3803,7 +3803,7 @@ mod tests {
             "unexpected error: {err}"
         );
         assert!(
-            err.contains("(nonexistent_renotepad_pdf_dll_17.dll)"),
+            err.contains("(nonexistent_notepaddy_pdf_dll_17.dll)"),
             "unexpected error: {err}"
         );
     }
@@ -3812,7 +3812,7 @@ mod tests {
     fn dynamic_loader_reports_missing_symbol() {
         let err = load_pdf_create_renderer_from(
             "kernel32.dll",
-            b"RENotepadNonExistentPdfCreateRenderer\0",
+            b"NotepaddyNonExistentPdfCreateRenderer\0",
         )
         .unwrap_err();
         assert!(
@@ -3820,7 +3820,7 @@ mod tests {
             "unexpected error: {err}"
         );
         assert!(
-            err.contains("(kernel32.dll: RENotepadNonExistentPdfCreateRenderer)"),
+            err.contains("(kernel32.dll: NotepaddyNonExistentPdfCreateRenderer)"),
             "unexpected error: {err}"
         );
     }
@@ -4035,7 +4035,7 @@ mod tests {
     #[test]
     fn d2d_engine_renders_a_multi_image_pdf_cleanly() {
         let _com = crate::TestCom::start();
-        let dir = std::env::temp_dir().join(format!("renotepad_pdf_view_render_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("notepaddy_pdf_view_render_{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("multi-image.pdf");
         let boxes = write_multi_image_pdf(&path);

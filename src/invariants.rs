@@ -404,7 +404,7 @@ fn prop_quick_open_ranking_and_bounds() {
     let mut rng = Rng::new(0x0900_0007);
     let mut files = Vec::new();
     for d in ["src", "src/app", "tests/ui", "docs", "scripts", "installer"] {
-        for n in ["main.rs", "syntax.rs", "app.rs", "README.md", "smoke.ps1", "package.ps1", "RENotepad.iss"] {
+        for n in ["main.rs", "syntax.rs", "app.rs", "README.md", "smoke.ps1", "package.ps1", "Notepaddy.iss"] {
             files.push(format!("{d}/{n}"));
         }
     }

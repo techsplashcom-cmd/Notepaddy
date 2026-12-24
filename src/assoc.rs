@@ -1,7 +1,7 @@
 //! Windows file associations and Default Apps integration.
 //! Reads UserChoiceLatest / UserChoice for default status, manages flexible
 //! per-user HKCU registrations (built-in + custom extensions) without admin,
-//! and opens Windows 11 Default Apps directly to RENotepad.
+//! and opens Windows 11 Default Apps directly to Notepaddy.
 
 use crate::{dialogs, jumplist, theme, wide};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, WPARAM};
@@ -10,17 +10,17 @@ use windows_sys::Win32::UI::Controls::*;
 use windows_sys::Win32::UI::Shell::{SHChangeNotify, ShellExecuteW, SHCNE_ASSOCCHANGED, SHCNF_IDLIST};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-pub const PROG_ID: &str = "RENotepad.txt";
-const APP_REG_NAME: &str = "RENotepad";
-const CAP_SUBKEY: &str = r"Nikko Gonzales\RENotepad\Capabilities";
+pub const PROG_ID: &str = "Notepaddy.txt";
+const APP_REG_NAME: &str = "Notepaddy";
+const CAP_SUBKEY: &str = r"Nikko Gonzales\Notepaddy\Capabilities";
 
 /// The 17 built-in extensions registered by the installer.
 /// i18n::Strings::assoc_type_names has their names, in this order.
 pub const BUILTIN_EXTS: &[&str] = &["txt", "log", "ini", "cfg", "conf", "md", "csv", "tsv", "json", "jsonl", "ndjson", "xml", "yaml", "yml", "toml", "nfo", "srt"];
 
-/// Optional HKCU prefix override for isolated tests (e.g. "Software\RENotepad.Test\Assoc").
+/// Optional HKCU prefix override for isolated tests (e.g. "Software\Notepaddy.Test\Assoc").
 fn root_prefix() -> String {
-    std::env::var("RENOTEPAD_ASSOC_ROOT")
+    std::env::var("NOTEPADDY_ASSOC_ROOT")
         .ok()
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| "Software".to_string())
@@ -119,7 +119,7 @@ fn reg_enum_value_names(root: HKEY, subkey: &str) -> Vec<String> {
     out
 }
 
-/// True when Windows currently routes `.ext` to RENotepad.
+/// True when Windows currently routes `.ext` to Notepaddy.
 pub fn is_default_for(ext: &str) -> bool {
     let Some(ext) = normalize_ext(ext) else { return false };
     let latest = format!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.{ext}\UserChoiceLatest\ProgId");
@@ -132,7 +132,7 @@ pub fn is_default_for(ext: &str) -> bool {
 }
 
 pub fn is_default_txt() -> bool {
-    if let Ok(v) = std::env::var("RENOTEPAD_FORCE_DEFAULT") {
+    if let Ok(v) = std::env::var("NOTEPADDY_FORCE_DEFAULT") {
         return v == "1";
     }
     is_default_for("txt")
@@ -181,7 +181,7 @@ fn pick_registered_exts(hkcu_key_exists: bool, hkcu: Vec<String>, hklm: Vec<Stri
     }
 }
 
-/// Lists all extensions currently registered under RENotepad Capabilities\FileAssociations.
+/// Lists all extensions currently registered under Notepaddy Capabilities\FileAssociations.
 pub fn registered_exts() -> Vec<String> {
     let prefix = root_prefix();
     let key = format!(r"{prefix}\{CAP_SUBKEY}\FileAssociations");
@@ -201,9 +201,7 @@ const FILE_ICON_ID: u16 = 2;
 /// The DefaultIcon value for the files that `exe` opens. A minus sign: by
 /// resource id, not by position.
 pub fn file_icon(exe: &str) -> String {
-    let _ = exe;
-    let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
-    format!(r"{root}\System32\imageres.dll,-102")
+    format!("{exe},-{FILE_ICON_ID}")
 }
 
 /// The registry command `command` starts `exe`.
@@ -224,7 +222,7 @@ fn update_icons(prefix: &str, exe: &str) -> bool {
         let opens_exe = reg_get_string(HKEY_CURRENT_USER, &format!(r"{key}\shell\open\command"), "").is_some_and(|c| opens(&c, exe));
         let icon_key = format!(r"{key}\DefaultIcon");
         let old = reg_get_string(HKEY_CURRENT_USER, &icon_key, "")
-            .is_none_or(|i| i.eq_ignore_ascii_case(&format!("{exe},0")) || (i.eq_ignore_ascii_case(&format!("{exe},-{FILE_ICON_ID}")) || i.to_ascii_lowercase().ends_with(r"\imageres.dll,-102")) && !i.eq_ignore_ascii_case(&file_icon(exe)));
+            .is_none_or(|i| i.eq_ignore_ascii_case(&format!("{exe},0")) || i.to_ascii_lowercase().ends_with(r"\imageres.dll,-102"));
         if opens_exe && old {
             changed |= reg_set_string(HKEY_CURRENT_USER, &icon_key, "", &file_icon(exe));
         }
@@ -233,7 +231,7 @@ fn update_icons(prefix: &str, exe: &str) -> bool {
 }
 
 /// `update_icons` at a start of the app and after Setup. Windows hears of it only
-/// when a value changed. A UI test (RENOTEPAD_KEY) needs a root of its own.
+/// when a value changed. A UI test (NOTEPADDY_KEY) needs a root of its own.
 pub fn fix_file_icons(exe: &std::path::Path) {
     let prefix = root_prefix();
     let real = prefix == "Software";
@@ -250,7 +248,7 @@ pub fn ensure_registered_base() {
     let prefix = root_prefix();
     let exe = std::env::current_exe()
         .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_else(|_| "RENotepad.exe".into());
+        .unwrap_or_else(|_| "Notepaddy.exe".into());
     let prog_key = format!(r"{prefix}\Classes\{PROG_ID}");
     reg_set_string(HKEY_CURRENT_USER, &prog_key, "", crate::i18n::tr().file_type_name);
     reg_set_string(HKEY_CURRENT_USER, &prog_key, "AppUserModelID", jumplist::APP_ID);
@@ -258,7 +256,7 @@ pub fn ensure_registered_base() {
     reg_set_string(HKEY_CURRENT_USER, &format!(r"{prog_key}\shell\open\command"), "", &format!("\"{exe}\" \"%1\""));
 
     let cap_key = format!(r"{prefix}\{CAP_SUBKEY}");
-    reg_set_string(HKEY_CURRENT_USER, &cap_key, "ApplicationName", crate::app::APP_NAME);
+    reg_set_string(HKEY_CURRENT_USER, &cap_key, "ApplicationName", APP_REG_NAME);
     reg_set_string(HKEY_CURRENT_USER, &cap_key, "ApplicationDescription", "Fast, lightweight Windows 11-style text editor.");
     reg_set_string(HKEY_CURRENT_USER, &format!(r"{prefix}\RegisteredApplications"), APP_REG_NAME, &cap_key);
 }
@@ -290,19 +288,19 @@ pub fn set_registered_exts(exts: &[String]) {
     }
 }
 
-/// Opens Windows 11 Default Apps directly to RENotepad.
+/// Opens Windows 11 Default Apps directly to Notepaddy.
 pub fn open_default_apps() {
     let has_hkcu = reg_get_string(HKEY_CURRENT_USER, r"Software\RegisteredApplications", APP_REG_NAME).is_some();
     let has_hklm = reg_get_string(HKEY_LOCAL_MACHINE, r"Software\RegisteredApplications", APP_REG_NAME).is_some();
     let uri = if has_hkcu {
-        "ms-settings:defaultapps?registeredAppUser=RENotepad"
+        "ms-settings:defaultapps?registeredAppUser=Notepaddy"
     } else if has_hklm {
-        "ms-settings:defaultapps?registeredAppMachine=RENotepad"
+        "ms-settings:defaultapps?registeredAppMachine=Notepaddy"
     } else {
         // Portable / unregistered run: register built-in types in HKCU first.
         let defaults: Vec<String> = BUILTIN_EXTS.iter().map(|e| (*e).to_string()).collect();
         set_registered_exts(&defaults);
-        "ms-settings:defaultapps?registeredAppUser=RENotepad"
+        "ms-settings:defaultapps?registeredAppUser=Notepaddy"
     };
     let verb = wide("open");
     let target = wide(uri);
@@ -575,14 +573,14 @@ mod tests {
         );
     }
 
-    // Registry tests share the RENOTEPAD_ASSOC_ROOT env var; serialize them.
+    // Registry tests share the NOTEPADDY_ASSOC_ROOT env var; serialize them.
     static REGISTRY_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
     fn empty_set_creates_fa_key_and_reads_empty() {
         let _guard = REGISTRY_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let root = r"Software\RENotepad.Test.AssocEmpty";
-        unsafe { std::env::set_var("RENOTEPAD_ASSOC_ROOT", root); }
+        let root = r"Software\Notepaddy.Test.AssocEmpty";
+        unsafe { std::env::set_var("NOTEPADDY_ASSOC_ROOT", root); }
         set_registered_exts(&["txt".into()]);
         let fa_key = format!(r"{root}\{CAP_SUBKEY}\FileAssociations");
         assert!(reg_key_exists(HKEY_CURRENT_USER, &fa_key));
@@ -590,7 +588,7 @@ mod tests {
         assert!(reg_key_exists(HKEY_CURRENT_USER, &fa_key), "empty set must keep the HKCU FileAssociations key");
         assert_eq!(registered_exts(), Vec::<String>::new());
         unsafe {
-            std::env::remove_var("RENOTEPAD_ASSOC_ROOT");
+            std::env::remove_var("NOTEPADDY_ASSOC_ROOT");
             let w = wide(root);
             let _ = windows_sys::Win32::System::Registry::RegDeleteTreeW(
                 windows_sys::Win32::System::Registry::HKEY_CURRENT_USER,
@@ -601,13 +599,13 @@ mod tests {
 
     /// Runs `f` with a registry prefix of its own, and removes it after.
     fn with_root(name: &str, f: impl Fn(&str)) {
-        let root = format!(r"Software\RENotepad.Test.{name}.{}", std::process::id());
+        let root = format!(r"Software\Notepaddy.Test.{name}.{}", std::process::id());
         f(&root);
         let w = wide(&root);
         unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, w.as_ptr()) };
     }
 
-    const EXE: &str = r"C:\Test Apps\RENotepad.exe";
+    const EXE: &str = r"C:\Test Apps\Notepaddy.exe";
 
     fn set_key(root: &str, key: &str, exe: &str, icon: Option<&str>) {
         reg_set_string(HKEY_CURRENT_USER, &format!(r"{root}\Classes\{key}\shell\open\command"), "", &format!("\"{exe}\" \"%1\""));
@@ -623,11 +621,11 @@ mod tests {
     #[test]
     fn an_old_app_icon_on_files_becomes_the_file_icon_once() {
         with_root("IconOld", |root| {
-            set_key(root, PROG_ID, EXE, Some(r"c:\test apps\RENotepad.exe,0"));
-            set_key(root, r"Applications\RENotepad.exe", EXE, Some(r"C:\Test Apps\RENotepad.exe,0"));
+            set_key(root, PROG_ID, EXE, Some(r"c:\test apps\Notepaddy.exe,0"));
+            set_key(root, r"Applications\Notepaddy.exe", EXE, Some(r"C:\Test Apps\Notepaddy.exe,0"));
             assert!(update_icons(root, EXE));
-            assert_eq!(icon_of(root, PROG_ID), Some(file_icon(EXE)));
-            assert_eq!(icon_of(root, r"Applications\RENotepad.exe"), Some(file_icon(EXE)));
+            assert_eq!(icon_of(root, PROG_ID).as_deref(), Some(r"C:\Test Apps\Notepaddy.exe,-2"));
+            assert_eq!(icon_of(root, r"Applications\Notepaddy.exe").as_deref(), Some(r"C:\Test Apps\Notepaddy.exe,-2"));
             assert!(!update_icons(root, EXE), "a second start changes nothing");
         });
     }
@@ -636,21 +634,21 @@ mod tests {
     fn the_windows_text_icon_and_a_missing_icon_become_the_file_icon() {
         with_root("IconNone", |root| {
             set_key(root, PROG_ID, EXE, Some(r"%SystemRoot%\System32\imageres.dll,-102"));
-            set_key(root, r"Applications\RENotepad.exe", EXE, None);
+            set_key(root, r"Applications\Notepaddy.exe", EXE, None);
             assert!(update_icons(root, EXE));
             assert_eq!(icon_of(root, PROG_ID), Some(file_icon(EXE)));
-            assert_eq!(icon_of(root, r"Applications\RENotepad.exe"), Some(file_icon(EXE)));
+            assert_eq!(icon_of(root, r"Applications\Notepaddy.exe"), Some(file_icon(EXE)));
         });
     }
 
     #[test]
     fn another_copy_and_a_chosen_icon_stay() {
         with_root("IconOther", |root| {
-            set_key(root, PROG_ID, r"D:\Old\RENotepad.exe", Some(r"D:\Old\RENotepad.exe,0"));
-            set_key(root, r"Applications\RENotepad.exe", EXE, Some(r"C:\my.ico"));
+            set_key(root, PROG_ID, r"D:\Old\Notepaddy.exe", Some(r"D:\Old\Notepaddy.exe,0"));
+            set_key(root, r"Applications\Notepaddy.exe", EXE, Some(r"C:\my.ico"));
             assert!(!update_icons(root, EXE));
-            assert_eq!(icon_of(root, PROG_ID).as_deref(), Some(r"D:\Old\RENotepad.exe,0"));
-            assert_eq!(icon_of(root, r"Applications\RENotepad.exe").as_deref(), Some(r"C:\my.ico"));
+            assert_eq!(icon_of(root, PROG_ID).as_deref(), Some(r"D:\Old\Notepaddy.exe,0"));
+            assert_eq!(icon_of(root, r"Applications\Notepaddy.exe").as_deref(), Some(r"C:\my.ico"));
         });
     }
 
@@ -665,8 +663,8 @@ mod tests {
     #[test]
     fn isolated_registry_roundtrip() {
         let _guard = REGISTRY_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let root = r"Software\RENotepad.Test.Assoc";
-        unsafe { std::env::set_var("RENOTEPAD_ASSOC_ROOT", root); }
+        let root = r"Software\Notepaddy.Test.Assoc";
+        unsafe { std::env::set_var("NOTEPADDY_ASSOC_ROOT", root); }
         set_registered_exts(&["txt".into(), "rs".into(), "env".into()]);
         let got = registered_exts();
         assert!(got.iter().any(|e| e == "txt"));
@@ -680,7 +678,7 @@ mod tests {
         assert!(!got2.iter().any(|e| e == "rs"));
         assert!(!got2.iter().any(|e| e == "env"));
         unsafe {
-            std::env::remove_var("RENOTEPAD_ASSOC_ROOT");
+            std::env::remove_var("NOTEPADDY_ASSOC_ROOT");
             let w = wide(root);
             let _ = windows_sys::Win32::System::Registry::RegDeleteTreeW(
                 windows_sys::Win32::System::Registry::HKEY_CURRENT_USER,

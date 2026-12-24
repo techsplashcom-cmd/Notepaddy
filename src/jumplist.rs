@@ -1,4 +1,4 @@
-//! Taskbar jump list: RENotepad's own AppUserModelID, and bringing over the
+//! Taskbar jump list: Notepaddy's own AppUserModelID, and bringing over the
 //! files pinned to Notepad's jump list and the files in its Recent list.
 //!
 //! Windows has no public API for pinning. The shell's own AutomaticDestinationList
@@ -18,7 +18,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{IsWindow, PostMessageW, WM_APP
 
 /// Never change it: the taskbar button, the Start menu shortcut and the jump
 /// list (pins included) all hang off this string.
-pub const APP_ID: &str = "NikkoGonzales.RENotepad";
+pub const APP_ID: &str = "NikkoGonzales.Notepaddy";
 
 /// Notepad's jump lists: the Windows 11 app, then classic Notepad, whose ID is
 /// its path with the known folder as a GUID (System32, Windows, SysWOW64).
@@ -94,7 +94,7 @@ fn items(app_id: &str, kind: i32) -> windows::core::Result<Vec<String>> {
 /// What an import or a pin did. It travels as the child process's exit code.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Tally {
-    /// Newly pinned to RENotepad.
+    /// Newly pinned to Notepaddy.
     pub pinned: u32,
     /// Already pinned here.
     pub already: u32,
@@ -118,7 +118,7 @@ impl Tally {
 pub const FAILED: u32 = u32::MAX;
 
 fn active_app_id() -> String {
-    std::env::var("RENOTEPAD_PINS_TO").unwrap_or_else(|_| APP_ID.to_string())
+    std::env::var("NOTEPADDY_PINS_TO").unwrap_or_else(|_| APP_ID.to_string())
 }
 
 fn target() -> windows::core::Result<IAutomaticDestinationList> {
@@ -148,7 +148,7 @@ impl Drop for ComGuard {
 }
 
 /// Registers the shell's Known Recent category (`KDC_RECENT`) on `app_id`'s
-/// taskbar Jump List so Windows displays RENotepad's Recent files (and lets
+/// taskbar Jump List so Windows displays Notepaddy's Recent files (and lets
 /// users pin any Recent entry natively from the taskbar).
 fn ensure_recent_category(app_id: &str) -> windows::core::Result<()> {
     use std::sync::{Mutex, OnceLock};
@@ -202,10 +202,10 @@ fn pin_into(list: &IAutomaticDestinationList, path: &str, tally: &mut Tally) -> 
     Ok(())
 }
 
-/// Pins every file pinned in Notepad's jump lists to RENotepad's, in Notepad's
-/// order, at the end of what RENotepad already has. Files that no longer exist
+/// Pins every file pinned in Notepad's jump lists to Notepaddy's, in Notepad's
+/// order, at the end of what Notepaddy already has. Files that no longer exist
 /// are skipped: a pin to them would only open a "can't find" box. Notepad's
-/// lists are only read. Test hooks: RENOTEPAD_PINS_FROM / RENOTEPAD_PINS_TO
+/// lists are only read. Test hooks: NOTEPADDY_PINS_FROM / NOTEPADDY_PINS_TO
 /// replace the source IDs and the target ID.
 pub fn import_notepad_pins() -> windows::core::Result<Tally> {
     let target = target()?;
@@ -217,9 +217,9 @@ pub fn import_notepad_pins() -> windows::core::Result<Tally> {
 }
 
 /// One list of every Notepad's jump list, without duplicates, the Windows 11
-/// app's first. Test hook: RENOTEPAD_PINS_FROM replaces the source IDs.
+/// app's first. Test hook: NOTEPADDY_PINS_FROM replaces the source IDs.
 fn notepad_items(kind: i32) -> Vec<String> {
-    let from = std::env::var("RENOTEPAD_PINS_FROM").ok();
+    let from = std::env::var("NOTEPADDY_PINS_FROM").ok();
     let sources: Vec<&str> = match &from {
         Some(f) => f.split(';').collect(),
         None => NOTEPAD_IDS.to_vec(),
@@ -238,7 +238,7 @@ fn notepad_items(kind: i32) -> Vec<String> {
 }
 
 /// Adds the files in Notepad's Recent jump list to File › Recent files, below
-/// RENotepad's own (`/ImportNotepadRecent`, run once at the first start). Files
+/// Notepaddy's own (`/ImportNotepadRecent`, run once at the first start). Files
 /// that no longer exist are skipped. Returns how many were added. Ceiling: the
 /// two Notepads' lists are joined one after the other, not by date.
 pub fn import_notepad_recent() -> u32 {
@@ -249,7 +249,7 @@ pub fn import_notepad_recent() -> u32 {
     (after.len() - before.len().min(after.len())) as u32
 }
 
-/// Pins one file to RENotepad's jump list (`/PinToJumpList file`). With
+/// Pins one file to Notepaddy's jump list (`/PinToJumpList file`). With
 /// "Show recently opened items" off, Windows lists no recent files to pin
 /// from, so this is the way in.
 pub fn pin_file(path: &str) -> windows::core::Result<Tally> {
@@ -308,7 +308,7 @@ fn toggle_in(list: &IAutomaticDestinationList, path: &str) -> windows::core::Res
     }
 }
 
-/// Writes the paths pinned to RENotepad's jump list, one for each line
+/// Writes the paths pinned to Notepaddy's jump list, one for each line
 /// (`/ListJumpListPins`). Returns the exit code: 0, or FAILED.
 pub fn write_pinned(out: &mut impl std::io::Write) -> u32 {
     let Ok(paths) = items(&active_app_id(), PINNED) else { return FAILED };
@@ -365,7 +365,7 @@ pub const IMPORT_RECENT: usize = 2;
 /// lParam is a PinToggle code.
 pub const TOGGLE: usize = 3;
 
-/// Runs `RENotepad.exe /ListJumpListPins` and posts WM_JUMPLIST_PINS with
+/// Runs `Notepaddy.exe /ListJumpListPins` and posts WM_JUMPLIST_PINS with
 /// the pinned keys, or None when the child failed. It always posts, so the
 /// caller can clear its "query running" flag.
 pub fn query_pins_async(hwnd: HWND, generation: usize) {
@@ -379,7 +379,7 @@ pub fn query_pins_async(hwnd: HWND, generation: usize) {
     });
 }
 
-/// Runs `RENotepad.exe <args>` and posts WM_JUMPLIST_RESULT (wParam = `what`,
+/// Runs `Notepaddy.exe <args>` and posts WM_JUMPLIST_RESULT (wParam = `what`,
 /// lParam = exit code, FAILED if it crashed, hung or couldn't start).
 pub fn run_async(hwnd: HWND, what: usize, args: Vec<String>) {
     let target = hwnd as usize;
@@ -436,16 +436,16 @@ fn wait_child(child: &mut std::process::Child) -> Option<u32> {
 }
 
 
-/// Adds path to RENotepad taskbar Jump List Recent category using
+/// Adds path to Notepaddy taskbar Jump List Recent category using
 /// ICustomDestinationList (KDC_RECENT), IAutomaticDestinationList::add_usage_point,
 /// and SHAddToRecentDocs(SHARD_APPIDINFOLINK). Safe to call on any thread.
 pub fn add_recent(path: &str) {
     if !std::path::Path::new(path).is_file() {
         return;
     }
-    // In test mode (RENOTEPAD_KEY set), never pollute the real user's Jump List
-    // unless RENOTEPAD_PINS_TO explicitly targets a throwaway test AppID.
-    if settings::is_test_mode() && std::env::var("RENOTEPAD_PINS_TO").is_err() {
+    // In test mode (NOTEPADDY_KEY set), never pollute the real user's Jump List
+    // unless NOTEPADDY_PINS_TO explicitly targets a throwaway test AppID.
+    if settings::is_test_mode() && std::env::var("NOTEPADDY_PINS_TO").is_err() {
         return;
     }
     let _com = ComGuard::init();
@@ -466,7 +466,7 @@ pub fn add_recent(path: &str) {
 /// Seeds existing historical recent files into the Jump List Recent category
 /// in reverse order so the most-recently-opened file appears at the top.
 pub fn seed_recent(paths: &[String]) {
-    if settings::is_test_mode() && std::env::var("RENOTEPAD_PINS_TO").is_err() {
+    if settings::is_test_mode() && std::env::var("NOTEPADDY_PINS_TO").is_err() {
         return;
     }
     let _com = ComGuard::init();
@@ -654,8 +654,8 @@ mod tests {
     #[test]
     fn add_recent_and_pin_historical_item_with_test_app_id() {
         let stamp = format!("{}_{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis());
-        let test_id = format!("RENotepad.UnitTest.JL.{stamp}");
-        let dir = std::env::temp_dir().join(format!("renotepad-jl-unit-{stamp}"));
+        let test_id = format!("Notepaddy.UnitTest.JL.{stamp}");
+        let dir = std::env::temp_dir().join(format!("notepaddy-jl-unit-{stamp}"));
         let _ = std::fs::create_dir_all(&dir);
         let f1 = dir.join("history_one.txt");
         let f2 = dir.join("history_two.txt");

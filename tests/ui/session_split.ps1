@@ -1,10 +1,10 @@
 # The session brings back a split: the layout, the file of each pane, the active pane,
 # the widths, text that nobody saved, and the split of one file and of a Markdown page.
 # And the session of v0.28.0 comes back in this version: with -Old (the folder with
-# RENotepad-0.28.0-portable.zip) the real v0.28.0 writes it, else a copy of its format.
-# Usage: pwsh tests/ui/session_split.ps1 [-Exe target\release\RENotepad.exe] [-Old dir]
-param([string]$Exe = (Join-Path $PSScriptRoot '..\..\target\debug\RENotepad.exe'), [string]$Old = 'none')
-if (-not $env:RENOTEPAD_HIDDEN) { & "$PSScriptRoot\hidden.ps1" $PSCommandPath -Exe $Exe -Old $Old; exit $LASTEXITCODE }
+# Notepaddy-0.28.0-portable.zip) the real v0.28.0 writes it, else a copy of its format.
+# Usage: pwsh tests/ui/session_split.ps1 [-Exe target\release\Notepaddy.exe] [-Old dir]
+param([string]$Exe = (Join-Path $PSScriptRoot '..\..\target\debug\Notepaddy.exe'), [string]$Old = 'none')
+if (-not $env:NOTEPADDY_HIDDEN) { & "$PSScriptRoot\hidden.ps1" $PSCommandPath -Exe $Exe -Old $Old; exit $LASTEXITCODE }
 . "$PSScriptRoot\app_lib.ps1"
 
 function Layout { ((Editors) | ForEach-Object { "$(((Text $_) -split "`r`n")[0]) @ $(([W]::Rect($main, $_)) -join ',')" }) -join ' | ' }
@@ -49,8 +49,8 @@ try {
   # The session of v0.28.0.
   Fresh
   if ($Old -ne 'none') {
-    Expand-Archive (Join-Path $Old 'RENotepad-0.28.0-portable.zip') (Join-Path $Dir 'old')
-    $exe28 = (Get-ChildItem (Join-Path $Dir 'old') -Recurse -Filter RENotepad.exe)[0].FullName
+    Expand-Archive (Join-Path $Old 'Notepaddy-0.28.0-portable.zip') (Join-Path $Dir 'old')
+    $exe28 = (Get-ChildItem (Join-Path $Dir 'old') -Recurse -Filter Notepaddy.exe)[0].FullName
     Start-App $f[0], $f[1] 1000 700 $exe28
     Msg (Editor) 0xB1 900 905 | Out-Null; Msg (Editor) 0xB6 0 40 | Out-Null
     Cmd $main 1; Type-Text (Editor) "text of v0.28.0 $([char]0x65E5)"
@@ -59,13 +59,13 @@ try {
     $d = Join-Path $SessionRoot 'p999999'; New-Item -ItemType Directory -Force $d | Out-Null
     [IO.File]::WriteAllText((Join-Path $d 'tab_3.utf8'), "text of v0.28.0 $([char]0x65E5)")
     $path = { param($x) $x.Replace('\', '\\') }
-    [IO.File]::WriteAllText((Join-Path $d 'session.dat'), "RENOTEPAD_SESSION_V1`nactive=1`ntab`t1`tutf8`t0`t0`t`t$(& $path $f[0])`t0`t0`t`ntab`t2`tutf8`t0`t900`t`t$(& $path $f[1])`t905`t40`t`ntab`t3`tutf8`t1`t0`ttab_3.utf8`t`t0`t0`t`n")
+    [IO.File]::WriteAllText((Join-Path $d 'session.dat'), "NOTEPADDY_SESSION_V1`nactive=1`ntab`t1`tutf8`t0`t0`t`t$(& $path $f[0])`t0`t0`t`ntab`t2`tutf8`t0`t900`t`t$(& $path $f[1])`t905`t40`t`ntab`t3`tutf8`t1`t0`ttab_3.utf8`t`t0`t0`t`n")
   }
   $file = (Get-ChildItem $SessionRoot -Recurse -Filter session.dat)[0]
   Check 'v0.28.0 has no zoom and no split in its file' (@(Get-Content $file.FullName | Where-Object { ($_ -like 'tab*' -and ($_ -split "`t").Count -gt 10) -or $_ -like 'split*' }).Count) 0
   Start-App @() 1000 700
   Check 'v0.28.0: three tabs' (Tab 3) 3
-  Check 'v0.28.0: the active tab' (Title $main) 'two.txt - RENotepad'
+  Check 'v0.28.0: the active tab' (Title $main) 'two.txt - Notepaddy'
   Check 'v0.28.0: its selection' (Sel (Editor)) '900-905'
   Check 'v0.28.0: its scroll position' (Top-Line (Editor)) 40
   Check 'v0.28.0: the zoom is 100 %' (Zoom) 100

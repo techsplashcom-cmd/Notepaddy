@@ -23,7 +23,7 @@ pub const WM_IMAGE_STATUS: u32 = WM_APP + 10;
 /// updates the status bar and nothing else (no title or chrome repaint).
 pub const WM_IMAGE_POS: u32 = WM_APP + 17;
 
-const CLASS: &str = "RENotepadImageView";
+const CLASS: &str = "NotepaddyImageView";
 const MIN_ZOOM: f64 = 0.1;
 const MAX_ZOOM: f64 = 16.0;
 
@@ -1791,7 +1791,7 @@ mod tests {
         // 32 x 16, red at the left. Orientation 6: the left side is the top.
         let mut c = image_edit::Canvas::new(32, 16, [255, 0, 0, 255]);
         c.fill_rect(image_edit::Rect::new(0, 0, 16, 16), [0, 0, 255, 255]);
-        let path = std::env::temp_dir().join(format!("renotepad-exif-{}.jpg", std::process::id()));
+        let path = std::env::temp_dir().join(format!("notepaddy-exif-{}.jpg", std::process::id()));
         let p = path.to_string_lossy().into_owned();
         image_edit::save_atomic(&c, &p, image_edit::SaveFormat::Jpeg).unwrap();
         let mut bytes = std::fs::read(&path).unwrap();

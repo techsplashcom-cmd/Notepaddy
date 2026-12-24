@@ -321,7 +321,7 @@ pub fn show(owner: HWND, headings: &[Heading]) -> Option<usize> {
     let dpi = unsafe { GetDpiForWindow(owner).max(96) };
     let s = |v: i32| (v * dpi as i32 + 48) / 96;
 
-    let class = wide("RENotepadOutline");
+    let class = wide("NotepaddyOutline");
     unsafe {
         let wc = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,

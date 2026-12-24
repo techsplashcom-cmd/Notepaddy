@@ -245,7 +245,7 @@ pub fn show(owner: HWND, root: Option<&Path>, show_hidden: bool, commands: Vec<C
     let dpi = unsafe { GetDpiForWindow(owner).max(96) };
     let s = |v: i32| (v * dpi as i32 + 48) / 96;
 
-    let class = wide("RENotepadQuickOpen");
+    let class = wide("NotepaddyQuickOpen");
     unsafe {
         let wc = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
@@ -651,7 +651,7 @@ mod tests {
 
     #[test]
     fn collect_files_skips_git_and_hidden() {
-        let dir = std::env::temp_dir().join(format!("renotepad-qo-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("notepaddy-qo-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join(".git")).unwrap();
         std::fs::create_dir_all(dir.join("src")).unwrap();

@@ -2,11 +2,11 @@
 # across a word wrap toggle. The exe starts hidden and gets window messages only.
 # Shift+Tab is not here: the app reads Shift from the keyboard state, which a
 # message cannot set. The unit tests in src/lines.rs cover the outdent.
-# Usage: pwsh tests/ui/editing.ps1 [-Exe target\release\RENotepad.exe]
-param([string]$Exe = (Join-Path $PSScriptRoot '..\..\target\debug\RENotepad.exe'))
+# Usage: pwsh tests/ui/editing.ps1 [-Exe target\release\Notepaddy.exe]
+param([string]$Exe = (Join-Path $PSScriptRoot '..\..\target\debug\Notepaddy.exe'))
 . "$PSScriptRoot\lib.ps1"
 $script:failed = $false
-$Dir = Join-Path $env:TEMP 'renotepad-editing'
+$Dir = Join-Path $env:TEMP 'notepaddy-editing'
 New-Item -ItemType Directory -Force $Dir | Out-Null
 $File = Join-Path $Dir 'cfg.json'
 $Orig = "{`r`n  `"a`": 1,`r`n  `"b`": [2, 3]`r`n}"
@@ -21,7 +21,7 @@ $UNDO = 16; $REDO = 28; $DUP = 29; $WRAP = 32
 
 $p = Start-Process $Exe -ArgumentList "`"$File`"" -WindowStyle Hidden -PassThru
 try {
-  $main = Wait-Top $p.Id 'RENotepad' ([NullString]::Value); Start-Sleep -Milliseconds 300
+  $main = Wait-Top $p.Id 'Notepaddy' ([NullString]::Value); Start-Sleep -Milliseconds 300
   $e = [Q]::VisibleEdit($main)
 
   # Two words typed after "1": two undo steps, then back at the loaded text.
