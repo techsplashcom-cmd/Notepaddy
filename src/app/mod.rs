@@ -42,7 +42,7 @@ use windows_sys::Win32::UI::Shell::{DefSubclassProc, DragAcceptFiles, DragFinish
 use windows_sys::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-pub const APP_NAME: &str = "Notepad";
+pub const APP_NAME: &str = "Notepaddy";
 /// Not APP_NAME: Windows' own Notepad uses the class "Notepad".
 pub const WINDOW_CLASS: &str = "RENotepad";
 

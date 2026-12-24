@@ -1963,7 +1963,7 @@ mod tests {
             ("File", "File (Alt+F)", "New, open, save, print and recent files.", "文件 (Alt+F)", "新建、打开、保存、打印和最近使用的文件。"),
             ("Edit", "Edit (Alt+E)", "Undo, cut, copy, paste, find and replace, and go to a line.", "编辑 (Alt+E)", "撤销、剪切、复制、粘贴、查找和替换，以及转到行。"),
             ("View", "View (Alt+V)", "Zoom, word wrap, line numbers, folder pane and preview.", "查看 (Alt+V)", "缩放、自动换行、行号、文件夹面板和预览。"),
-            ("DefaultApp", "Set as default", "Make Notepad open text files when you double-click them.", "设为默认应用", "双击文本文件时使用 Notepad 打开。"),
+            ("DefaultApp", "Set as default", "Make Notepaddy open text files when you double-click them.", "设为默认应用", "双击文本文件时使用 Notepaddy 打开。"),
             ("Pin", "Pin to jump list", "Keep this file in the taskbar jump list, so you can open it fast.", "固定到跳转列表", "将此文件保留在任务栏跳转列表中，方便快速打开。"),
             ("Unpin", "Unpin from jump list", "Remove this file from the taskbar jump list.", "从跳转列表取消固定", "将此文件从任务栏跳转列表中移除。"),
             ("AutoComplete", "Auto-complete", "Show the rest of a word in gray while you type. Tab takes it.", "自动补全", "输入时以灰色显示单词的其余部分，按 Tab 键采用。"),

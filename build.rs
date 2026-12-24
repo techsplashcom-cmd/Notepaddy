@@ -50,12 +50,12 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "Nikko Gonzales"
-      VALUE "FileDescription", "Notepad"
+      VALUE "FileDescription", "Notepaddy"
       VALUE "FileVersion", "{version}"
-      VALUE "InternalName", "Notepad"
+      VALUE "InternalName", "Notepaddy"
       VALUE "LegalCopyright", "© 2026 Nikko Gonzales. MIT licensed."
-      VALUE "OriginalFilename", "Notepad.exe"
-      VALUE "ProductName", "Notepad"
+      VALUE "OriginalFilename", "Notepaddy.exe"
+      VALUE "ProductName", "Notepaddy"
       VALUE "ProductVersion", "{version}"
       VALUE "Comments", "Windows 10 Notepad, reverse-engineered and rebuilt in Rust."
     END
