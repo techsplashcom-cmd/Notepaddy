@@ -9,7 +9,7 @@ repository = "https://github.com/nikkoxgonzales/RENotepad"
 publish = false
 
 [[bin]]
-name = "Notepad"
+name = "Notepaddy"
 path = "src/main.rs"
 
 [dependencies]

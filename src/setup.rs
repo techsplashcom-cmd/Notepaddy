@@ -36,8 +36,8 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows_sys::Win32::UI::Shell::{ShellExecuteW, SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_IDLIST};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-const EXE: &str = "Notepad.exe";
-const APP_NAME: &str = "Notepad";
+const EXE: &str = "Notepaddy.exe";
+const APP_NAME: &str = "Notepaddy";
 /// The name under RegisteredApplications; assoc.rs reads the same one.
 const REG_NAME: &str = "RENotepad";
 const PUBLISHER: &str = "Nikko Gonzales";
@@ -997,7 +997,7 @@ pub fn run_uninstall(args: &[String]) -> i32 {
     if code == EXIT_OK && scope == Scope::AllUsers && !o.elevated_child {
         let user = Reg::new(Scope::CurrentUser);
         let exe = dir.join(EXE);
-        let ours = [PROG_ID, r"Applications\Notepad.exe"].iter().any(|k| {
+        let ours = [PROG_ID, r"Applications\Notepaddy.exe"].iter().any(|k| {
             get_sz(user.root, &user.key(&format!(r"Classes\{k}\shell\open\command")), "").is_some_and(|c| crate::assoc::opens(&c, &exe.to_string_lossy()))
         });
         if ours {
@@ -1506,48 +1506,48 @@ mod tests {
         assert_eq!(reg.prefix, format!(r"{root}\User"));
         // A file type with another app's entry before Setup.
         set_sz(HKEY_CURRENT_USER, &reg.key(r"Classes\.txt\OpenWithProgids"), "Other.txt", "").unwrap();
-        let dir = PathBuf::from(r"C:\Test Apps\Notepad");
+        let dir = PathBuf::from(r"C:\Test Apps\Notepaddy");
         let exe = dir.join(EXE);
         let tasks = Tasks { desktop_icon: true, import_pins: false, edit_with: true };
         write_registry(&reg, &dir, &exe, &tasks).unwrap();
         let un = reg.key(UNINSTALL_KEY);
         let h = HKEY_CURRENT_USER;
-        assert_eq!(get_sz(h, &un, "DisplayName").as_deref(), Some("Notepad"));
+        assert_eq!(get_sz(h, &un, "DisplayName").as_deref(), Some("Notepaddy"));
         assert_eq!(get_sz(h, &un, "DisplayVersion").as_deref(), Some(env!("CARGO_PKG_VERSION")));
         assert_eq!(get_sz(h, &un, "Publisher").as_deref(), Some("Nikko Gonzales"));
-        assert_eq!(get_sz(h, &un, "InstallLocation").as_deref(), Some(r"C:\Test Apps\Notepad\"));
-        assert_eq!(get_sz(h, &un, "UninstallString").as_deref(), Some(r#""C:\Test Apps\Notepad\Notepad.exe" /Uninstall"#));
-        assert_eq!(get_sz(h, &un, "QuietUninstallString").as_deref(), Some(r#""C:\Test Apps\Notepad\Notepad.exe" /Uninstall /VERYSILENT"#));
+        assert_eq!(get_sz(h, &un, "InstallLocation").as_deref(), Some(r"C:\Test Apps\Notepaddy\"));
+        assert_eq!(get_sz(h, &un, "UninstallString").as_deref(), Some(r#""C:\Test Apps\Notepaddy\Notepaddy.exe" /Uninstall"#));
+        assert_eq!(get_sz(h, &un, "QuietUninstallString").as_deref(), Some(r#""C:\Test Apps\Notepaddy\Notepaddy.exe" /Uninstall /VERYSILENT"#));
         assert_eq!(get_sz(h, &un, "URLInfoAbout").as_deref(), Some(URL));
         assert_eq!(get_dword(h, &un, "NoModify"), Some(1));
         assert_eq!(get_dword(h, &un, "NoRepair"), Some(1));
         assert_eq!(reg.install_location(), Some(dir.clone()));
         assert_eq!(reg.previous_tasks(), Some(vec!["desktopicon".to_string(), "editwith".into()]));
         assert_eq!(get_sz(h, &reg.key(r"Classes\RENotepad.txt"), "AppUserModelID").as_deref(), Some("NikkoGonzales.RENotepad"));
-        assert_eq!(get_sz(h, &reg.key(r"Classes\RENotepad.txt\shell\open\command"), "").as_deref(), Some(r#""C:\Test Apps\Notepad\Notepad.exe" "%1""#));
+        assert_eq!(get_sz(h, &reg.key(r"Classes\RENotepad.txt\shell\open\command"), "").as_deref(), Some(r#""C:\Test Apps\Notepaddy\Notepaddy.exe" "%1""#));
         // Files get the file icon by its resource id, the app keeps the first icon.
-        for k in [r"Classes\RENotepad.txt\DefaultIcon", r"Classes\Applications\Notepad.exe\DefaultIcon"] {
+        for k in [r"Classes\RENotepad.txt\DefaultIcon", r"Classes\Applications\Notepaddy.exe\DefaultIcon"] {
             assert_eq!(get_sz(h, &reg.key(k), ""), Some(crate::assoc::file_icon("")), "{k}");
         }
         let stock = format!("{},0", stock_icon_file().display());
         for (k, name) in [(r"Nikko Gonzales\RENotepad\Capabilities", "ApplicationIcon"), (r"Classes\*\shell\RENotepad", "Icon")] {
             assert_eq!(get_sz(h, &reg.key(k), name), Some(stock.clone()), "{k}");
         }
-        assert_eq!(get_sz(h, &reg.key(r"Microsoft\Windows\CurrentVersion\App Paths\Notepad.exe"), "").as_deref(), Some(r"C:\Test Apps\Notepad\Notepad.exe"));
+        assert_eq!(get_sz(h, &reg.key(r"Microsoft\Windows\CurrentVersion\App Paths\Notepaddy.exe"), "").as_deref(), Some(r"C:\Test Apps\Notepaddy\Notepaddy.exe"));
         assert_eq!(get_sz(h, &reg.key("RegisteredApplications"), "RENotepad").as_deref(), Some(r"Software\Nikko Gonzales\RENotepad\Capabilities"));
         assert_eq!(value_names(h, &reg.key(r"Nikko Gonzales\RENotepad\Capabilities\FileAssociations")).len(), 17);
-        assert_eq!(value_names(h, &reg.key(r"Classes\Applications\Notepad.exe\SupportedTypes")).len(), 17);
+        assert_eq!(value_names(h, &reg.key(r"Classes\Applications\Notepaddy.exe\SupportedTypes")).len(), 17);
         for e in exts() {
             assert_eq!(get_sz(h, &reg.key(&format!(r"Classes\.{e}\OpenWithProgids")), PROG_ID).as_deref(), Some(""), "{e}");
         }
-        assert_eq!(get_sz(h, &reg.key(r"Classes\*\shell\RENotepad"), "").as_deref(), Some("Edit with Notepad"));
+        assert_eq!(get_sz(h, &reg.key(r"Classes\*\shell\RENotepad"), "").as_deref(), Some("Edit with Notepaddy"));
         // A reinstall without editwith drops the menu entry.
         write_registry(&reg, &dir, &exe, &Tasks::default()).unwrap();
         assert!(!key_exists(h, &reg.key(r"Classes\*\shell\RENotepad")));
         assert_eq!(reg.previous_tasks(), Some(vec![]));
 
         remove_registry(&reg);
-        for k in [r"Classes\RENotepad.txt", r"Classes\Applications\Notepad.exe", "Nikko Gonzales", r"Microsoft\Windows\CurrentVersion\App Paths\Notepad.exe", UNINSTALL_KEY, r"Classes\.md", r"Classes\.json"] {
+        for k in [r"Classes\RENotepad.txt", r"Classes\Applications\Notepaddy.exe", "Nikko Gonzales", r"Microsoft\Windows\CurrentVersion\App Paths\Notepaddy.exe", UNINSTALL_KEY, r"Classes\.md", r"Classes\.json"] {
             assert!(!key_exists(h, &reg.key(k)), "{k} left");
         }
         assert!(get_sz(h, &reg.key("RegisteredApplications"), "RENotepad").is_none());
