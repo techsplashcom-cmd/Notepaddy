@@ -1516,15 +1516,15 @@ mod tests {
         assert_eq!(get_sz(h, &un, "DisplayVersion").as_deref(), Some(env!("CARGO_PKG_VERSION")));
         assert_eq!(get_sz(h, &un, "Publisher").as_deref(), Some("Nikko Gonzales"));
         assert_eq!(get_sz(h, &un, "InstallLocation").as_deref(), Some(r"C:\Test Apps\Notepaddy\"));
-        assert_eq!(get_sz(h, &un, "UninstallString").as_deref(), Some(r#""C:\Test Apps\Notepaddydy\Notepaddy.exe" /Uninstall"#));
-        assert_eq!(get_sz(h, &un, "QuietUninstallString").as_deref(), Some(r#""C:\Test Apps\Notepaddydy\Notepaddy.exe" /Uninstall /VERYSILENT"#));
+        assert_eq!(get_sz(h, &un, "UninstallString").as_deref(), Some(r#""C:\Test Apps\Notepaddy\Notepaddy.exe" /Uninstall"#));
+        assert_eq!(get_sz(h, &un, "QuietUninstallString").as_deref(), Some(r#""C:\Test Apps\Notepaddy\Notepaddy.exe" /Uninstall /VERYSILENT"#));
         assert_eq!(get_sz(h, &un, "URLInfoAbout").as_deref(), Some(URL));
         assert_eq!(get_dword(h, &un, "NoModify"), Some(1));
         assert_eq!(get_dword(h, &un, "NoRepair"), Some(1));
         assert_eq!(reg.install_location(), Some(dir.clone()));
         assert_eq!(reg.previous_tasks(), Some(vec!["desktopicon".to_string(), "editwith".into()]));
         assert_eq!(get_sz(h, &reg.key(r"Classes\RENotepad.txt"), "AppUserModelID").as_deref(), Some("NikkoGonzales.RENotepad"));
-        assert_eq!(get_sz(h, &reg.key(r"Classes\RENotepad.txt\shell\open\command"), "").as_deref(), Some(r#""C:\Test Apps\Notepaddydy\Notepaddy.exe" "%1""#));
+        assert_eq!(get_sz(h, &reg.key(r"Classes\RENotepad.txt\shell\open\command"), "").as_deref(), Some(r#""C:\Test Apps\Notepaddy\Notepaddy.exe" "%1""#));
         // Files get the file icon by its resource id, the app keeps the first icon.
         for k in [r"Classes\RENotepad.txt\DefaultIcon", r"Classes\Applications\Notepaddy.exe\DefaultIcon"] {
             assert_eq!(get_sz(h, &reg.key(k), ""), Some(crate::assoc::file_icon("")), "{k}");
@@ -1533,7 +1533,7 @@ mod tests {
         for (k, name) in [(r"Nikko Gonzales\RENotepad\Capabilities", "ApplicationIcon"), (r"Classes\*\shell\RENotepad", "Icon")] {
             assert_eq!(get_sz(h, &reg.key(k), name), Some(stock.clone()), "{k}");
         }
-        assert_eq!(get_sz(h, &reg.key(r"Microsoft\Windows\CurrentVersion\App Paths\Notepaddy.exe"), "").as_deref(), Some(r"C:\Test Apps\Notepaddydy\Notepaddy.exe"));
+        assert_eq!(get_sz(h, &reg.key(r"Microsoft\Windows\CurrentVersion\App Paths\Notepaddy.exe"), "").as_deref(), Some(r"C:\Test Apps\Notepaddy\Notepaddy.exe"));
         assert_eq!(get_sz(h, &reg.key("RegisteredApplications"), "RENotepad").as_deref(), Some(r"Software\Nikko Gonzales\RENotepad\Capabilities"));
         assert_eq!(value_names(h, &reg.key(r"Nikko Gonzales\RENotepad\Capabilities\FileAssociations")).len(), 17);
         assert_eq!(value_names(h, &reg.key(r"Classes\Applications\Notepaddy.exe\SupportedTypes")).len(), 17);
