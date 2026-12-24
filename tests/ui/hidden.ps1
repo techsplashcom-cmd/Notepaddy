@@ -2,7 +2,7 @@
 # shows on the screen or takes the focus. PrintWindow works there too.
 # Usage: pwsh tests/ui/hidden.ps1 tests\ui\menus.ps1 -Exe target\release\Notepaddy.exe
 param([Parameter(Mandatory)][string]$Script, [Parameter(ValueFromRemainingArguments)][string[]]$Rest)
-Add-Type -Path "$PSScriptRoot\install_scripts_lib.cs"
+Add-Type -Path "$PSScriptRoot\desk_lib.cs"
 $log = [IO.Path]::GetTempFileName()
 $words = @("& '$((Resolve-Path $Script).Path)'") + @($Rest | Where-Object { $_ } | ForEach-Object { if ($_ -match '^-\w+$') { $_ } else { "'$($_.Replace("'", "''"))'" } })
 $line = "`$env:NOTEPADDY_HIDDEN = 1; Set-Location '$PWD'; `$PSStyle.OutputRendering = 'PlainText'; $($words -join ' ') *> '$log'; exit `$LASTEXITCODE"
