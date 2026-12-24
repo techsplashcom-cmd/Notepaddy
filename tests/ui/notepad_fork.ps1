@@ -1,4 +1,4 @@
-param([string]$Exe)
+﻿param([string]$Exe)
 . "$PSScriptRoot\lib.ps1"
 . "$PSScriptRoot\viewer_lib.ps1"
 $script:failed = $false
@@ -17,8 +17,8 @@ try {
   $a = Join-Path $Dir 'a.txt'; $b = Join-Path $Dir 'b.txt'
   [IO.File]::WriteAllText($a, ((1..300 | % { "line number $_" }) -join "`r`n")); [IO.File]::WriteAllText($b, 'bee')
   $v = (Get-Item $Exe).VersionInfo
-  Check 'file description' $v.FileDescription 'Notepad'
-  Check 'product name' $v.ProductName 'Notepad'
+  Check 'file description' $v.FileDescription 'Notepaddy'
+  Check 'product name' $v.ProductName 'Notepaddy'
   $script:p = Start-Process $Exe -ArgumentList "`"$a`" `"$b`"" -WindowStyle Hidden -PassThru
   $m = Wait-Top $p.Id 'RENotepad' ([NullString]::Value); Start-Sleep 1; Show-Ghost $m
   Check 'the window has an icon' ([F.N]::ClassLong($m, -14) -ne [IntPtr]::Zero) $true
@@ -28,7 +28,7 @@ try {
   $e = [Q]::VisibleEdit($m); Check 'next tab goes to a.txt' ((Title $m) -like '*a.txt*') $true
   Msg $e 0xB6 0 120 | Out-Null; Msg $e 0xB1 2000 2005 | Out-Null
   $top = Msg $e 0xCE; $sel = Sel $e
-  Check 'title ends in Notepad' ((Title $m) -like '* - Notepad') $true
+  Check 'title ends in Notepaddy' ((Title $m) -like '* - Notepaddy') $true
   Snap $m (Join-Path $env:GITHUB_WORKSPACE 'screenshot.png')
   Check 'closing the app asks nothing and exits' (Quit $m) $true; Close-App
   Check 'b.txt on disk is unchanged' ([IO.File]::ReadAllText($b)) 'bee'
@@ -56,5 +56,13 @@ try {
   $m = Open $null; Start-Sleep 1
   Check 'after a forced kill the tabs are back' (Tabs $m) 3
   Check 'text typed before the kill is back' ((Text (Ed $m 2)) -like '*and more*') $true
+  # An empty new tab has nothing to save: type, delete it all, close.
+  Cmd $m 1; $e = [Q]::VisibleEdit($m); Type-Text $e 'abc'
+  Msg $e 0xB1 0 -1 | Out-Null; Msg $e 0x102 8 | Out-Null; Start-Sleep -Milliseconds 500
+  Check 'the new tab is empty' (Text $e) ''
+  $n = Tabs $m
+  [Q]::PostMessageW($m, 0x8047, [IntPtr]1, [IntPtr]($n - 1)) | Out-Null
+  Check 'closing an emptied new tab asks nothing' ((Dialog 10) -eq [IntPtr]::Zero) $true
+  Check 'and the tab is gone' (Tabs $m) ($n - 1)
 } finally { Clean-Up }
 if ($script:failed) { exit 1 }
