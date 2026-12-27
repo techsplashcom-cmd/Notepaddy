@@ -30,7 +30,7 @@ try {
     [Q]::PostMessageW($view, 0x202, [IntPtr]0, [IntPtr]$point) | Out-Null
     Start-Sleep -Milliseconds 600
     $got = Sel $e
-    $note = if ($got -eq "$at-$at") { '' } else { " (mark $cp, point $xy, hit $(Hook 8 $point), hit gives $(Hook 5 (Hook 8 $point)))" }
+    $note = if ($got -eq "$at-$at") { '' } else { $dump = -join (20..80 | % { $c = Hook 9 $_; if ($c -lt 0) { '' } elseif ($c -ge 32 -and $c -lt 127) { [string][char]$c } else { '<{0:X}>' -f $c } }); " (mark $cp, point $xy, hit $(Hook 8 $point), hit gives $(Hook 5 (Hook 8 $point))) text20=[$dump]" }
     Check "double-click on '$word' moves the caret there$note" $got "$at-$at"
   }
   Snap $m (Join-Path $env:GITHUB_WORKSPACE 'preview.png')
