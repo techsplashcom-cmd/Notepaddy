@@ -12,7 +12,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 pub const PROG_ID: &str = "Notepaddy.txt";
 const APP_REG_NAME: &str = "Notepaddy";
-const CAP_SUBKEY: &str = r"Nikko Gonzales\Notepaddy\Capabilities";
+const CAP_SUBKEY: &str = r"Notepaddy\Capabilities";
 
 /// The 17 built-in extensions registered by the installer.
 /// i18n::Strings::assoc_type_names has their names, in this order.

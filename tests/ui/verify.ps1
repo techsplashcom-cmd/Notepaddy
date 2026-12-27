@@ -14,8 +14,17 @@ for ($i = 0; $i -lt $n; $i++) {
 }
 Say "icon images found unchanged in the exe: $found of $n"
 
+Say '== Names and links in the exe'
+$raw = [IO.File]::ReadAllBytes($exe)
+$texts = @($bytes, [Text.Encoding]::Unicode.GetString($raw), [Text.Encoding]::Unicode.GetString($raw, 1, $raw.Length - 1))
+foreach ($w in 'Nikko', 'Gonzales', 'github.com') {
+  $hits = @($texts | % { [regex]::Matches($_, "[ -~]{0,30}$([regex]::Escape($w))[ -~]{0,30}", 'IgnoreCase').Value })
+  Say "$w : $($hits.Count)"
+  $hits | Select-Object -Unique -First 5 | % { Say "  $_" }
+}
+
 $ui = Join-Path $root 'tests\ui'
-foreach ($t in 'notepad_fork', 'word_keys', 'session_draft', 'session_split', 'reopen_tab', 'save_guard', 'editing', 'smoke') {
+foreach ($t in 'preview_sync', 'notepad_fork', 'word_keys', 'session_draft', 'session_split', 'reopen_tab', 'save_guard', 'editing', 'smoke') {
   Say "== $t"
   $log = Join-Path $root "$t.log"
   $q = Start-Process pwsh -ArgumentList '-NoProfile', '-File', (Join-Path $ui "$t.ps1"), '-Exe', $exe -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"

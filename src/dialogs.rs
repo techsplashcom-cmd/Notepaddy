@@ -373,11 +373,6 @@ pub fn message_box(owner: HWND, title: &str, text: &str, buttons: &[(&str, i32)]
     content_dialog::show(owner, &Spec { title, text, buttons, icon: false, input: None, slider: None, link: None }).id
 }
 
-/// Windows 11 content dialog with a clickable link above the button bar.
-pub fn message_box_with_link(owner: HWND, title: &str, text: &str, link: (&str, &str), buttons: &[(&str, i32)]) -> i32 {
-    content_dialog::show(owner, &Spec { title, text, buttons, icon: false, input: None, slider: None, link: Some(link) }).id
-}
-
 /// Windows 11 content dialog with a live-preview Opacity slider (40%..=100%),
 /// a Reset (100%) button, and OK / Cancel. Returns `Some(opacity)` on OK.
 pub fn opacity_slider(owner: HWND, current: i32, on_change: &dyn Fn(i32)) -> Option<i32> {
@@ -525,8 +520,6 @@ pub fn prompt_password(owner: HWND, filename: &str, err: Option<&str>) -> Option
 
 // ---------------------------------------------------------------- about
 
-pub const REPO_URL: &str = "https://github.com/techsplashcom-cmd/Notepaddy";
-
 pub fn about(owner: HWND) {
     let tr = crate::i18n::tr();
     let portable = if crate::portable::on() { format!(" \u{b7} {}", tr.about_portable) } else { String::new() };
@@ -538,7 +531,7 @@ pub fn about(owner: HWND) {
         icon: true,
         input: None,
         slider: None,
-        link: Some((REPO_URL, REPO_URL)),
+        link: None,
     };
     content_dialog::show(owner, &spec);
 }

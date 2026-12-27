@@ -25,8 +25,8 @@ public static class Desk {
 }
 
 /// The addresses of a GitHub release. The first folder of the path is the case:
-///   /<case>/nikkoxgonzales/Notepaddy/releases/latest            302 to the tag
-///   /<case>/nikkoxgonzales/Notepaddy/releases/download/<tag>/<file>  302 to /<case>/blob/<tag>/<file>
+///   /<case>/example/Notepaddy/releases/latest            302 to the tag
+///   /<case>/example/Notepaddy/releases/download/<tag>/<file>  302 to /<case>/blob/<tag>/<file>
 ///   /<case>/install.ps1                                         the text in Script
 /// Cases: badsum, nosums, noasset, drop (the connection ends in the middle of the
 /// asset), stall (it stays open and silent), slow (the asset takes about 4 s), any other: ok.
@@ -58,8 +58,8 @@ public class ReleaseServer {
     bool get = method == "GET";
     var parts = path.Trim('/').Split('/'); string how = parts[0]; bool real = cert != null;
     string me = real ? "https://github.com" : "http://127.0.0.1:" + Port + "/" + parts[0], rest = real ? path : path.Substring(1 + parts[0].Length);
-    const string repo = "/nikkoxgonzales/Notepaddy/releases/";
-    if (rest == "/install.ps1" || rest == "/nikkoxgonzales/Notepaddy/main/install.ps1") { Send(s, "200 OK", "Content-Type: text/plain; charset=utf-8\r\n", Script, get); return; }
+    const string repo = "/example/Notepaddy/releases/";
+    if (rest == "/install.ps1" || rest == "/example/Notepaddy/main/install.ps1") { Send(s, "200 OK", "Content-Type: text/plain; charset=utf-8\r\n", Script, get); return; }
     if (rest == repo + "latest") { Send(s, "302 Found", "Location: " + me + repo + "tag/" + Latest + "\r\n", new byte[0], get); return; }
     if (rest.StartsWith(repo + "download/")) { Send(s, "302 Found", "Location: " + me + "/blob/" + rest.Substring((repo + "download/").Length) + "\r\n", new byte[0], get); return; }
     if (rest.StartsWith("/blob/")) {

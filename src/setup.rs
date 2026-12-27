@@ -7,7 +7,7 @@
 //! Setup runs when the exe's file name contains "-setup" (also a browser's
 //! "...-setup (1).exe") or the command line has /Setup or /Install. Uninstall
 //! runs with /Uninstall. Keys, values, flags and exit codes are the ones of the
-//! Inno Setup script that this replaces, so update.rs, winget and Windows
+//! Inno Setup script that this replaces, so winget and Windows
 //! Settings see the same install.
 //!
 //! Exit codes: 0 done, 1 failed, 2 cancelled (also a declined UAC prompt).
@@ -38,14 +38,12 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 const EXE: &str = "Notepaddy.exe";
 const APP_NAME: &str = "Notepaddy";
-const PUBLISHER: &str = "Nikko Gonzales";
-const URL: &str = "https://github.com/techsplashcom-cmd/Notepaddy";
-/// Inno Setup's AppId + "_is1": update.rs, progress.ps1 and winget read this key.
+const PUBLISHER: &str = "Akib";
+/// Inno Setup's AppId + "_is1": winget reads this key.
 pub const UNINSTALL_KEY: &str = r"Microsoft\Windows\CurrentVersion\Uninstall\{6EDC7191-312E-4522-81FC-A016122551DB}_is1";
 const PROG_ID: &str = "Notepaddy.txt";
-const CAP_KEY: &str = r"Nikko Gonzales\Notepaddy\Capabilities";
+const CAP_KEY: &str = r"Notepaddy\Capabilities";
 const DESCRIPTION: &str = "Windows 10's Notepad, reverse-engineered and rebuilt in Rust, with the Windows 11 look.";
-const LICENSE: &str = include_str!("../LICENSE");
 /// Files an Inno Setup install left in the app folder.
 const INNO_FILES: [&str; 3] = ["unins000.exe", "unins000.dat", "unins000.msg"];
 /// Internal: the elevated copy does the machine part only.
@@ -463,9 +461,6 @@ fn write_registry(reg: &Reg, dir: &Path, exe: &Path, tasks: &Tasks) -> Result<()
     set_sz(root, &un, "InstallLocation", &dir_s)?;
     set_sz(root, &un, "UninstallString", &format!("\"{exe_s}\" /Uninstall"))?;
     set_sz(root, &un, "QuietUninstallString", &format!("\"{exe_s}\" /Uninstall /VERYSILENT"))?;
-    set_sz(root, &un, "URLInfoAbout", URL)?;
-    set_sz(root, &un, "HelpLink", &format!("{URL}/issues"))?;
-    set_sz(root, &un, "URLUpdateInfo", &format!("{URL}/releases"))?;
     set_sz(root, &un, "SelectedTasks", &task_string(tasks))?;
     set_dword(root, &un, "NoModify", 1)?;
     set_dword(root, &un, "NoRepair", 1)?;
@@ -497,8 +492,9 @@ fn remove_registry(reg: &Reg) {
     delete_tree(root, &reg.key(&format!(r"Classes\{PROG_ID}")));
     delete_tree(root, &reg.key(&format!(r"Classes\Applications\{EXE}")));
     delete_tree(root, &reg.key(r"Classes\*\shell\Notepaddy"));
-    delete_tree(root, &reg.key(r"Nikko Gonzales\Notepaddy"));
-    delete_if_empty(root, &reg.key("Nikko Gonzales"));
+    // Only this: the app's settings are in the key above it.
+    delete_tree(root, &reg.key(CAP_KEY));
+    delete_if_empty(root, &reg.key("Notepaddy"));
     delete_value(root, &reg.key("RegisteredApplications"), APP_NAME);
     delete_tree(root, &reg.key(UNINSTALL_KEY));
 }
@@ -784,9 +780,8 @@ fn install(plan: &Plan) -> Result<(), String> {
     let exe = dir.join(EXE);
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
     place_exe(&me, &exe)?;
-    let license = dir.join("LICENSE.txt");
-    std::fs::write(&license, LICENSE).map_err(|e| format!("{}: {e}", license.display()))?;
-    for f in INNO_FILES {
+    // Older installs put a license file here.
+    for f in ["LICENSE.txt"].into_iter().chain(INNO_FILES) {
         remove_file_any(&dir.join(f));
     }
     write_registry(&Reg::new(plan.scope), dir, &exe, &plan.tasks)?;
@@ -1484,10 +1479,6 @@ mod tests {
         assert_eq!(norm(Path::new(r"\\?\D:\Apps\Local\Programs\Notepaddy\")), norm(Path::new(r"d:\apps\local\programs\notepaddy")));
     }
 
-    #[test]
-    fn license_is_embedded() {
-        assert!(LICENSE.contains("MIT License"));
-    }
 
     /// The registry part end to end, in an isolated HKCU test root: every key
     /// Setup writes, then uninstall removes them, an existing file type key stays.
@@ -1507,29 +1498,28 @@ mod tests {
         let h = HKEY_CURRENT_USER;
         assert_eq!(get_sz(h, &un, "DisplayName").as_deref(), Some("Notepaddy"));
         assert_eq!(get_sz(h, &un, "DisplayVersion").as_deref(), Some(env!("CARGO_PKG_VERSION")));
-        assert_eq!(get_sz(h, &un, "Publisher").as_deref(), Some("Nikko Gonzales"));
+        assert_eq!(get_sz(h, &un, "Publisher").as_deref(), Some("Akib"));
         assert_eq!(get_sz(h, &un, "InstallLocation").as_deref(), Some(r"C:\Test Apps\Notepaddy\"));
         assert_eq!(get_sz(h, &un, "UninstallString").as_deref(), Some(r#""C:\Test Apps\Notepaddy\Notepaddy.exe" /Uninstall"#));
         assert_eq!(get_sz(h, &un, "QuietUninstallString").as_deref(), Some(r#""C:\Test Apps\Notepaddy\Notepaddy.exe" /Uninstall /VERYSILENT"#));
-        assert_eq!(get_sz(h, &un, "URLInfoAbout").as_deref(), Some(URL));
         assert_eq!(get_dword(h, &un, "NoModify"), Some(1));
         assert_eq!(get_dword(h, &un, "NoRepair"), Some(1));
         assert_eq!(reg.install_location(), Some(dir.clone()));
         assert_eq!(reg.previous_tasks(), Some(vec!["desktopicon".to_string(), "editwith".into()]));
-        assert_eq!(get_sz(h, &reg.key(r"Classes\Notepaddy.txt"), "AppUserModelID").as_deref(), Some("NikkoGonzales.Notepaddy"));
+        assert_eq!(get_sz(h, &reg.key(r"Classes\Notepaddy.txt"), "AppUserModelID").as_deref(), Some("Akib.Notepaddy"));
         assert_eq!(get_sz(h, &reg.key(r"Classes\Notepaddy.txt\shell\open\command"), "").as_deref(), Some(r#""C:\Test Apps\Notepaddy\Notepaddy.exe" "%1""#));
         // Files get the file icon by its resource id, the app keeps the first icon.
         for (k, name, icon) in [
             (r"Classes\Notepaddy.txt\DefaultIcon", "", "-2"),
             (r"Classes\Applications\Notepaddy.exe\DefaultIcon", "", "-2"),
-            (r"Nikko Gonzales\Notepaddy\Capabilities", "ApplicationIcon", "0"),
+            (r"Notepaddy\Capabilities", "ApplicationIcon", "0"),
             (r"Classes\*\shell\Notepaddy", "Icon", "0"),
         ] {
             assert_eq!(get_sz(h, &reg.key(k), name), Some(format!(r"C:\Test Apps\Notepaddy\Notepaddy.exe,{icon}")), "{k}");
         }
         assert_eq!(get_sz(h, &reg.key(r"Microsoft\Windows\CurrentVersion\App Paths\Notepaddy.exe"), "").as_deref(), Some(r"C:\Test Apps\Notepaddy\Notepaddy.exe"));
-        assert_eq!(get_sz(h, &reg.key("RegisteredApplications"), "Notepaddy").as_deref(), Some(r"Software\Nikko Gonzales\Notepaddy\Capabilities"));
-        assert_eq!(value_names(h, &reg.key(r"Nikko Gonzales\Notepaddy\Capabilities\FileAssociations")).len(), 17);
+        assert_eq!(get_sz(h, &reg.key("RegisteredApplications"), "Notepaddy").as_deref(), Some(r"Software\Notepaddy\Capabilities"));
+        assert_eq!(value_names(h, &reg.key(r"Notepaddy\Capabilities\FileAssociations")).len(), 17);
         assert_eq!(value_names(h, &reg.key(r"Classes\Applications\Notepaddy.exe\SupportedTypes")).len(), 17);
         for e in exts() {
             assert_eq!(get_sz(h, &reg.key(&format!(r"Classes\.{e}\OpenWithProgids")), PROG_ID).as_deref(), Some(""), "{e}");
@@ -1541,7 +1531,7 @@ mod tests {
         assert_eq!(reg.previous_tasks(), Some(vec![]));
 
         remove_registry(&reg);
-        for k in [r"Classes\Notepaddy.txt", r"Classes\Applications\Notepaddy.exe", "Nikko Gonzales", r"Microsoft\Windows\CurrentVersion\App Paths\Notepaddy.exe", UNINSTALL_KEY, r"Classes\.md", r"Classes\.json"] {
+        for k in [r"Classes\Notepaddy.txt", r"Classes\Applications\Notepaddy.exe", "Notepaddy", r"Microsoft\Windows\CurrentVersion\App Paths\Notepaddy.exe", UNINSTALL_KEY, r"Classes\.md", r"Classes\.json"] {
             assert!(!key_exists(h, &reg.key(k)), "{k} left");
         }
         assert!(get_sz(h, &reg.key("RegisteredApplications"), "Notepaddy").is_none());
@@ -1570,7 +1560,7 @@ mod tests {
             let pv = link.cast::<IPropertyStore>().unwrap().GetValue(&PKEY_APPUSERMODEL_ID).unwrap();
             windows::core::BSTR::try_from(&pv).unwrap().to_string()
         };
-        assert_eq!(id, "NikkoGonzales.Notepaddy");
+        assert_eq!(id, "Akib.Notepaddy");
         assert!(remove_file_any(&lnk));
         let _ = std::fs::remove_dir_all(&dir);
     }

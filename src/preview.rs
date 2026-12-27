@@ -144,11 +144,99 @@ fn padding_bands(client: RECT, text: RECT) -> Vec<RECT> {
     v
 }
 
-/// Drop the window property: called on WM_NCDESTROY.
+/// Drop the window properties: called on WM_NCDESTROY.
 pub fn forget(h: HWND) {
     unsafe {
-        let name = wide(BG_PROP);
-        RemovePropW(h, name.as_ptr());
+        for p in [BG_PROP, MARK_PROP, MARK_EDIT_PROP] {
+            let name = wide(p);
+            RemovePropW(h, name.as_ptr());
+        }
+    }
+}
+
+const MARK_PROP: &str = "Notepaddy.CaretMark";
+const MARK_EDIT_PROP: &str = "Notepaddy.CaretEditor";
+
+/// The client position of character `cp`.
+pub fn pos_of(h: HWND, cp: i32) -> (i32, i32) {
+    const EM_POSFROMCHAR: u32 = 0x00D6;
+    let mut pt = [0i32; 2];
+    unsafe { SendMessageW(h, EM_POSFROMCHAR, pt.as_mut_ptr() as usize, cp as isize) };
+    (pt[0], pt[1])
+}
+
+/// The character at client position (x, y).
+pub fn cp_at(h: HWND, x: i32, y: i32) -> i32 {
+    const EM_CHARFROMPOS: u32 = 0x00D7;
+    let pt = [x, y];
+    unsafe { SendMessageW(h, EM_CHARFROMPOS, 0, pt.as_ptr() as isize) as i32 }
+}
+
+/// The character that the caret mark is on.
+pub fn caret_mark(h: HWND) -> Option<i32> {
+    let name = wide(MARK_PROP);
+    let v = unsafe { GetPropW(h, name.as_ptr()) } as usize;
+    (v > 0).then(|| v as i32 - 1)
+}
+
+/// The bar that marks `cp`: one line of body text high, or the line's height
+/// when the next line shows that it is taller (a heading).
+fn mark_rect(h: HWND, cp: i32) -> RECT {
+    const EM_EXLINEFROMCHAR: u32 = WM_USER + 54;
+    const EM_LINEINDEX: u32 = 0x00BB;
+    let (x, y) = pos_of(h, cp);
+    let (mut num, mut den) = (0u32, 0u32);
+    let (dpi, next) = unsafe {
+        SendMessageW(h, EM_GETZOOM, &mut num as *mut u32 as usize, &mut den as *mut u32 as isize);
+        let line = SendMessageW(h, EM_EXLINEFROMCHAR, 0, cp as isize);
+        let next = SendMessageW(h, EM_LINEINDEX, line as usize + 1, 0);
+        (GetDpiForWindow(h).max(96) as i32, next)
+    };
+    let zoom = if num > 0 && den > 0 { f64::from(num) / f64::from(den) } else { 1.0 };
+    let base = (f64::from(18 * dpi / 96) * zoom) as i32;
+    let below = if next > 0 { pos_of(h, next as i32).1 - y } else { 0 };
+    let height = if below > base && below < base * 5 / 2 { below * 4 / 5 } else { base };
+    let width = (2 * dpi / 96).max(2);
+    RECT { left: x - 1, top: y, right: x - 1 + width, bottom: y + height.max(4) }
+}
+
+/// Show the editor's caret at character `cp` (None: no mark). `edit` is that editor.
+pub fn set_caret_mark(h: HWND, edit: HWND, cp: Option<i32>) {
+    use windows_sys::Win32::Graphics::Gdi::InvalidateRect;
+    let old = caret_mark(h);
+    unsafe {
+        let name = wide(MARK_EDIT_PROP);
+        SetPropW(h, name.as_ptr(), edit as _);
+        if old == cp {
+            return;
+        }
+        let name = wide(MARK_PROP);
+        SetPropW(h, name.as_ptr(), cp.map_or(0, |c| c.max(0) as usize + 1) as _);
+        for c in [old, cp].into_iter().flatten() {
+            InvalidateRect(h, &mark_rect(h, c), 1);
+        }
+    }
+}
+
+/// Draw the caret mark over the text: called after each WM_PAINT. It shows only
+/// while the editor is beside the preview.
+pub fn paint_caret_mark(h: HWND) {
+    use windows_sys::Win32::Graphics::Gdi::{CreateSolidBrush, DeleteObject, FillRect, GetDC, IntersectRect, ReleaseDC};
+    let Some(cp) = caret_mark(h) else { return };
+    unsafe {
+        let name = wide(MARK_EDIT_PROP);
+        if IsWindowVisible(GetPropW(h, name.as_ptr()) as HWND) == 0 {
+            return;
+        }
+        let mut shown: RECT = std::mem::zeroed();
+        if IntersectRect(&mut shown, &mark_rect(h, cp), &text_rect(h)) == 0 {
+            return;
+        }
+        let dc = GetDC(h);
+        let brush = CreateSolidBrush(theme::rgb(0xf2, 0x6b, 0x1d));
+        FillRect(dc, &shown, brush);
+        DeleteObject(brush);
+        ReleaseDC(h, dc);
     }
 }
 
@@ -320,7 +408,7 @@ pub fn render_anchored(h: HWND, md: &str, dir: Option<&Path>, toggled: &[u32], a
 /// The control's whole text as RichEdit holds it: one character for each
 /// character position, with the table marks (U+FFF9 row start, U+FFFB row end,
 /// 0x07 cell end) and \r paragraph ends.
-fn text_of(h: HWND) -> Vec<u16> {
+pub fn text_of(h: HWND) -> Vec<u16> {
     const EM_GETTEXTLENGTHEX: u32 = WM_USER + 95;
     const EM_GETTEXTEX: u32 = WM_USER + 94;
     #[repr(C)]

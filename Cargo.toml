@@ -2,10 +2,9 @@
 name = "notepaddy"
 version = "0.29.0"
 edition = "2021"
-authors = ["Nikko Gonzales"]
+authors = ["Akib"]
 description = "Notepaddy: Windows 10 Notepad, reverse-engineered and rebuilt in Rust, with the Windows 11 look and a Markdown preview. Dark by default, nothing else added."
 license = "MIT"
-repository = "https://github.com/techsplashcom-cmd/Notepaddy"
 publish = false
 
 [[bin]]

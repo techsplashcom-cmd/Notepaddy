@@ -48,11 +48,11 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "Nikko Gonzales"
+      VALUE "CompanyName", "Akib"
       VALUE "FileDescription", "Notepaddy"
       VALUE "FileVersion", "{version}"
       VALUE "InternalName", "Notepaddy"
-      VALUE "LegalCopyright", "© 2026 Nikko Gonzales. MIT licensed."
+      VALUE "LegalCopyright", "© 2026 Akib"
       VALUE "OriginalFilename", "Notepaddy.exe"
       VALUE "ProductName", "Notepaddy"
       VALUE "ProductVersion", "{version}"

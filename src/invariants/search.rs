@@ -2,7 +2,7 @@
 
 use super::{check, rows, same, w};
 use crate::text::{self, SearchMode, SearchOpts};
-use crate::{commands, editorconfig, explorer, file_search, update};
+use crate::{commands, editorconfig, explorer, file_search};
 use std::path::{Path, PathBuf};
 
 const LETTERS: &[&str] = &["a", "b", "ab", "ba", "aa", "c", " ", "1", "\r\n"];
@@ -400,49 +400,6 @@ fn prop_an_accepted_file_name_is_one_that_windows_takes() {
         let stem = name.split('.').next().unwrap_or("").trim_end().to_ascii_uppercase();
         ensure!(!["CON", "NUL", "COM1"].contains(&stem.as_str()), "{name:?} is a device");
         same("again", &explorer::valid_name(&name), &Some(name.clone()))
-    });
-}
-
-/// Judge: three numbers compare as a tuple.
-#[test]
-fn prop_versions_compare_as_numbers() {
-    check(0x200A_0000, 3000, &[], 0, 6, |c| {
-        let v = |k: usize| [c.n(k) % 12, c.n(k + 1) % 12, c.n(k + 2) % 12];
-        let (a, b) = (v(0), v(3));
-        let text = |v: [usize; 3], lead: &str| format!("{lead}{}.{}.{}", v[0], v[1], v[2]);
-        same("newer", &update::is_newer(&text(a, "v"), &text(b, "")), &(a > b))?;
-        same("two parts", &update::is_newer(&format!("{}.{}", a[0], a[1]), &text(b, "v")), &([a[0], a[1], 0] > b))
-    });
-}
-
-/// Whatever a server answers, the update opens only pages of the official repository.
-#[test]
-fn prop_an_update_link_is_always_the_official_one() {
-    const BITS: &[&str] = &["https://github.com/", "techsplashcom-cmd/Notepaddy", "/releases/tag/", "v1.2.3", "..", "/", "//", "evil.example", "?a=b", "#x", "@", " ", "\"", "\n", "https://", "v9"];
-    check(0x200B_0000, 4000, BITS, 7, 0, |c| {
-        const REPO: &str = "techsplashcom-cmd/Notepaddy";
-        if let Some((tag, url)) = update::parse_redirect_location(&c.text(), REPO) {
-            ensure!(url.to_ascii_lowercase().starts_with("https://github.com/techsplashcom-cmd/notepaddy/"), "{url}");
-            ensure!(!tag.contains("..") && !tag.contains(['/', ' ', '"', '?', '#']), "{tag}");
-        }
-        if update::is_trusted_download_url(&c.text()) {
-            ensure!(c.text().starts_with("https://github.com/techsplashcom-cmd/Notepaddy/") && !c.text().contains(".."), "{}", c.text());
-        }
-        Ok(())
-    });
-}
-
-/// Judge: read the quoted text as PowerShell does, where '' is one quote.
-#[test]
-fn prop_a_path_in_the_update_script_stays_one_text() {
-    check(0x200C_0000, 2000, &["'", "a", " ", "$(x)", "`", "\"", "\n", "\r", "\0", "\u{E9}", ";", "%", "&"], 12, 0, |c| {
-        let q = update::ps_single_quote(&c.text());
-        let inside = q.strip_prefix('\'').and_then(|q| q.strip_suffix('\'')).ok_or("no quotes")?;
-        ensure!(!inside.replace("''", "").contains('\''), "{q} ends early");
-        same("value", &inside.replace("''", "'"), &c.text().replace(['\n', '\r', '\0'], ""))?;
-        let v = update::cmd_escape_value(&c.text());
-        ensure!(!v.contains(['"', '\n', '\r']) && v.matches('%').count().is_multiple_of(2), "{v}");
-        Ok(())
     });
 }
 

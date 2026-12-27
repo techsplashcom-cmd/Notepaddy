@@ -241,7 +241,8 @@ struct List {
 }
 
 enum Body {
-    Inline { rtf: String, chars: usize },
+    /// `word`: the widest run that a line cannot break, in `chars` units.
+    Inline { rtf: String, chars: usize, word: usize },
     Table(TableModel),
 }
 
@@ -267,9 +268,23 @@ struct TableModel {
 struct CellCapture {
     saved: String,
     chars: usize,
+    word: usize,
+    run: usize,
     header: bool,
     align: Alignment,
     inline_base: usize,
+}
+
+impl CellCapture {
+    fn count(&mut self, t: &str) {
+        for ch in t.chars() {
+            let w = char_display_width(ch);
+            self.chars += w;
+            // A line can break at a space, and on either side of a wide (CJK) character.
+            self.run = if ch.is_whitespace() || w > 1 { 0 } else { self.run + 1 };
+            self.word = self.word.max(if w > 1 { w } else { self.run });
+        }
+    }
 }
 
 /// An inline style group opened by an HTML tag.
@@ -537,7 +552,7 @@ impl<'a> Writer<'a> {
     fn plain(&mut self, t: &str) {
         let t = emoji(t);
         if let Some(c) = &mut self.cell {
-            c.chars += str_display_width(&t);
+            c.count(&t);
         }
         escape(&mut self.out, &t);
     }
@@ -552,7 +567,7 @@ impl<'a> Writer<'a> {
         let size = self.heading.map_or(CODE, |h| h.0);
         self.out.push_str(&format!("{{\\f1\\fs{size}\\highlight{CODE_BG} "));
         if let Some(c) = &mut self.cell {
-            c.chars += str_display_width(t);
+            c.count(t);
         }
         escape(&mut self.out, t);
         self.out.push('}');
@@ -623,7 +638,7 @@ impl<'a> Writer<'a> {
                 escape(&mut self.out, &shown);
                 self.out.push('}');
                 if let Some(c) = &mut self.cell {
-                    c.chars += str_display_width(&shown);
+                    c.count(&shown);
                 }
             }
         }
@@ -893,7 +908,7 @@ impl<'a> Writer<'a> {
 
     fn cell_start(&mut self, header: bool, align: Alignment) {
         let saved = std::mem::take(&mut self.out);
-        self.cell = Some(CellCapture { saved, chars: 0, header, align, inline_base: self.html_inline.len() });
+        self.cell = Some(CellCapture { saved, chars: 0, word: 0, run: 0, header, align, inline_base: self.html_inline.len() });
     }
 
     fn cell_end(&mut self) {
@@ -907,7 +922,7 @@ impl<'a> Writer<'a> {
             }
             if let Some(r) = t.rows.last_mut() {
                 let header = c.header || r.head;
-                r.cells.push(Cell { body: Body::Inline { rtf, chars: c.chars }, header, align: c.align });
+                r.cells.push(Cell { body: Body::Inline { rtf, chars: c.chars, word: c.word }, header, align: c.align });
             }
         }
     }
@@ -1481,14 +1496,15 @@ fn fm_table(v: &Value, top: bool) -> TableModel {
                 escape(&mut rtf, line);
             }
             let chars = s.lines().map(str_display_width).max().unwrap_or(0);
-            Cell { body: Body::Inline { rtf, chars }, header: false, align: Alignment::None }
+            let word = s.split_whitespace().map(str_display_width).max().unwrap_or(0);
+            Cell { body: Body::Inline { rtf, chars, word }, header: false, align: Alignment::None }
         }
         other => Cell { body: Body::Table(fm_table(other, false)), header: false, align: Alignment::None },
     };
     let key = |k: &str| {
         let mut rtf = String::new();
         escape(&mut rtf, k);
-        Cell { body: Body::Inline { rtf, chars: str_display_width(k) }, header: true, align: Alignment::None }
+        Cell { body: Body::Inline { rtf, chars: str_display_width(k), word: k.split_whitespace().map(str_display_width).max().unwrap_or(0) }, header: true, align: Alignment::None }
     };
     let rows = match v {
         Value::Map(entries) if top => entries.iter().map(|(k, v)| Row { head: false, cells: vec![key(k), cell(v)] }).collect(),
@@ -1529,6 +1545,46 @@ fn col_naturals(t: &TableModel) -> Vec<i32> {
     w
 }
 
+/// A word longer than this may break, so that one URL cannot take the table.
+const LONG_WORD: usize = 24;
+
+/// The narrowest each column can be without breaking a word.
+fn col_minimums(t: &TableModel, cols: usize) -> Vec<i32> {
+    let mut m = vec![2 * CELL_X + CHAR_W; cols];
+    for r in &t.rows {
+        for (k, c) in r.cells.iter().enumerate() {
+            let body = match &c.body {
+                Body::Inline { word, .. } => {
+                    let scale = if c.header { 11 } else { 10 };
+                    (*word).min(LONG_WORD) as i32 * CHAR_W * scale / 10
+                }
+                Body::Table(t) => col_minimums(t, col_naturals(t).len()).iter().copied().fold(0i32, i32::saturating_add),
+            };
+            m[k] = m[k].max(body.saturating_add(2 * CELL_X));
+        }
+    }
+    m
+}
+
+/// Take from the columns that have room, and give to those that would break a word.
+fn keep_words(mut w: Vec<i32>, min: &[i32], avail: i32) -> Vec<i32> {
+    let sum = |v: &[i32]| v.iter().map(|&x| i64::from(x)).sum::<i64>();
+    let total_min = sum(min);
+    if w.iter().zip(min).all(|(w, m)| w >= m) {
+        return w;
+    }
+    if total_min > i64::from(avail) {
+        return w; // too many columns for the width: something has to break
+    }
+    let slack: i64 = w.iter().zip(min).map(|(&w, &m)| i64::from((w - m).max(0))).sum();
+    let spare = (i64::from(avail) - total_min).min(slack);
+    for (w, &m) in w.iter_mut().zip(min) {
+        let extra = i64::from((*w - m).max(0));
+        *w = m + (extra * spare / slack.max(1)) as i32;
+    }
+    w
+}
+
 /// Column widths: each column as wide as its widest cell, as a browser does.
 /// A table wider than `avail` shrinks: a column narrower than an equal share
 /// of the free width keeps its width, and the others share the rest by their widths.
@@ -1556,7 +1612,7 @@ fn fit_columns(t: &TableModel, avail: i32) -> Vec<i32> {
         }
         if !changed {
             let min = 2 * CELL_X + 3 * CHAR_W;
-            return nat
+            let shared = nat
                 .iter()
                 .zip(&fixed)
                 .map(|(&w, &f)| {
@@ -1569,6 +1625,8 @@ fn fit_columns(t: &TableModel, avail: i32) -> Vec<i32> {
                     }
                 })
                 .collect();
+            let mins = col_minimums(t, nat.len());
+            return keep_words(shared, &mins, avail);
         }
     }
 }
@@ -2582,17 +2640,17 @@ winget install --id Typst.Typst
         assert!(col1 >= 12 * em, "12 CJK chars need {} twips, got {col1}", 12 * em);
         assert!(col2 >= 14 * em, "14 CJK chars need {} twips, got {col2}", 14 * em);
         // A 2-character bold header fits on one line.
-        let hdr = Cell { body: Body::Inline { rtf: String::new(), chars: str_display_width("独立") }, header: true, align: Alignment::None };
+        let hdr = Cell { body: Body::Inline { rtf: String::new(), chars: str_display_width("独立"), word: 2 }, header: true, align: Alignment::None };
         assert!(cell_natural(&hdr) - 2 * CELL_X >= 2 * em, "{}", cell_natural(&hdr));
         // Latin text keeps its width: one column per letter.
-        let latin = Cell { body: Body::Inline { rtf: String::new(), chars: str_display_width("Autonomy") }, header: false, align: Alignment::None };
+        let latin = Cell { body: Body::Inline { rtf: String::new(), chars: str_display_width("Autonomy"), word: 8 }, header: false, align: Alignment::None };
         assert_eq!(cell_natural(&latin), 8 * CHAR_W + 2 * CELL_X);
     }
 
     #[test]
     fn table_width_does_not_overflow_on_huge_cells_or_many_columns() {
         let huge_cell = Cell {
-            body: Body::Inline { rtf: String::new(), chars: 1_500_000 },
+            body: Body::Inline { rtf: String::new(), chars: 1_500_000, word: 1_500_000 },
             header: true,
             align: Alignment::None,
         };
@@ -2600,7 +2658,7 @@ winget install --id Typst.Typst
 
         let wide_cells: Vec<Cell> = (0..200)
             .map(|_| Cell {
-                body: Body::Inline { rtf: String::new(), chars: 100_000 },
+                body: Body::Inline { rtf: String::new(), chars: 100_000, word: 100_000 },
                 header: true,
                 align: Alignment::None,
             })
@@ -2612,6 +2670,16 @@ winget install --id Typst.Typst
         let widths = fit_columns(&model, 9000);
         assert_eq!(widths.len(), 200);
         assert!(widths.iter().all(|&w| w > 0));
+    }
+
+    #[test]
+    fn a_narrow_table_does_not_break_words() {
+        let md = "| Id | Configuration | Notes |\n| --- | --- | --- |\n| 1 | Authentication | a very long description with many short words that can wrap over several lines without any trouble at all |\n";
+        let none = |_: &str| None;
+        let r = to_rtf(md, &C, &Options { width: 6000, toggled_details: &[], picture: &none, code_char: 110.0 });
+        let e = cell_edges(&r, 0);
+        assert!(e[1] - e[0] - 2 * CELL_X >= 14 * CHAR_W, "{e:?}");
+        assert!(e[2] <= 6000, "{e:?}");
     }
 
     #[test]

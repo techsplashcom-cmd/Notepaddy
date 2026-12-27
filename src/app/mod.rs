@@ -24,7 +24,7 @@ use crate::explorer::{self, Explorer};
 use crate::settings::{self, Settings};
 use crate::status::{self, Status};
 use crate::gutter::{self, Gutter};
-use crate::{assoc, bookmarks, docx_view, dragdrop, editorconfig, filedlg, pane_overlay, gate, i18n, image_view, ipc, json, jumplist, lines, markdown, muldiv, org, pdf_view, preview, print, session, smooth_scroll, split, syntax, table_view, text, theme, undo, update, vim, wide};
+use crate::{assoc, bookmarks, docx_view, dragdrop, editorconfig, filedlg, pane_overlay, gate, i18n, image_view, ipc, json, jumplist, lines, markdown, muldiv, org, pdf_view, preview, preview_sync, print, session, smooth_scroll, split, syntax, table_view, text, theme, undo, vim, wide};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::Storage::FileSystem::{ReplaceFileW, REPLACEFILE_IGNORE_MERGE_ERRORS};
@@ -83,8 +83,6 @@ const IDM_ZOOM_RESET: u16 = 42;
 const IDM_STATUS_BAR: u16 = 43;
 const IDM_DARK: u16 = 44;
 const IDM_ABOUT: u16 = 48;
-const IDM_CHECK_UPDATES: u16 = 49;
-const IDM_AUTO_UPDATES: u16 = 50;
 const IDM_IMPORT_PINS: u16 = 51;
 const IDM_PIN: u16 = 52;
 const IDM_CLEAR_RECENT: u16 = 53;
@@ -262,6 +260,7 @@ const WM_CHROME_TIP: u32 = WM_APP + 62;
 const WM_SMOOTH_FRAME: u32 = WM_APP + 73;
 /// Test probe of the live split preview (`test_preview`), for tests/ui/scroll_pacing.ps1.
 const WM_PREVIEW_TEST: u32 = WM_APP + 74;
+const WM_PREVIEW_GOTO: u32 = WM_APP + 77;
 /// The id of the one tool of the chrome tooltip.
 const CHROME_TIP_ID: usize = 1;
 /// The id of the tracking tool that WM_CHROME_TIP adds to show the tooltip at once.
@@ -384,6 +383,8 @@ struct PreviewMap {
     blocks: Vec<(u32, i32)>,
     /// The revision of `src`.
     rev: u64,
+    /// The words of the preview and of `src` that match.
+    pairs: Vec<preview_sync::Pair>,
     /// (rev, caret line) at the last caret event, for `preview_follow_caret`.
     follow: Option<(u64, u32)>,
     /// The caret moved while `src` was old: follow it after the next render.
@@ -639,10 +640,6 @@ pub struct App {
     paint_vs: Vec<usize>,
     paint_xs: Vec<i32>,
     paint_dx: Vec<i32>,
-    /// A newer release was found; shows a subtle dot on Settings › Check for updates.
-    update_available: bool,
-    /// Cached premultiplied ARGB dot bitmap attached to IDM_CHECK_UPDATES.
-    update_dot_bmp: HBITMAP,
     /// Monotonic generator for per-tab session IDs.
     next_session_id: u64,
     /// True when tab list or buffer contents changed since last session flush.
@@ -751,8 +748,6 @@ impl App {
             paint_vs: Vec::new(),
             paint_xs: Vec::new(),
             paint_dx: Vec::new(),
-            update_available: false,
-            update_dot_bmp: std::ptr::null_mut(),
             next_session_id: 1,
             session_dirty: false,
             starting_up: false,
@@ -873,8 +868,6 @@ pub fn create(cmd_show: i32, args: &text::Args, settings: Settings) -> Option<()
             paint_vs: Vec::new(),
             paint_xs: Vec::new(),
             paint_dx: Vec::new(),
-            update_available: false,
-            update_dot_bmp: std::ptr::null_mut(),
             next_session_id: 1,
             session_dirty: false,
             starting_up: false,
@@ -3403,87 +3396,6 @@ impl App {
         dialogs::message_box(self.hwnd, tr.dlg_import_pins_title, &text, &[(tr.dlg_ok, IDOK)]);
     }
 
-    fn sync_update_menu_dot(&mut self) {
-        if self.menus[SETTINGS_MENU].is_null() {
-            return;
-        }
-        unsafe {
-            let old = self.update_dot_bmp;
-            let new_bmp = if self.update_available {
-                let size = GetSystemMetricsForDpi(SM_CXMENUCHECK, self.dpi).max(self.s(15));
-                let radius = 3.0 * self.dpi as f32 / 96.0;
-                theme::dot_bitmap(size, radius, theme::palette().accent)
-            } else {
-                std::ptr::null_mut()
-            };
-            self.update_dot_bmp = new_bmp;
-            let mut mii: MENUITEMINFOW = std::mem::zeroed();
-            mii.cbSize = std::mem::size_of::<MENUITEMINFOW>() as u32;
-            mii.fMask = MIIM_BITMAP;
-            mii.hbmpItem = new_bmp;
-            SetMenuItemInfoW(self.menus[SETTINGS_MENU], IDM_CHECK_UPDATES as u32, 0, &mii);
-            if !old.is_null() {
-                DeleteObject(old);
-            }
-        }
-    }
-
-    /// A finished update check. The startup check stays subtle: a dot on the
-    /// settings gear (dismissed when clicked, until restart) and a dot on
-    /// Settings › Check for updates. A manual check always answers.
-    fn update_result(&mut self, outcome: update::Outcome, manual: bool) { let tr = crate::i18n::tr();
-        use update::Outcome::*;
-        let current = update::current();
-        if manual {
-            self.set_message("");
-        }
-        match (outcome, manual) {
-            (Available { .. }, false) => {
-                self.update_available = true;
-                self.chrome.update_dot = true;
-                self.sync_update_menu_dot();
-                self.invalidate_chrome();
-            }
-            (Available { version, tag, url }, true) => {
-                self.update_available = true;
-                self.sync_update_menu_dot();
-                let text = format!("{}\n\n{}", tr.msg_update_avail_1.replace("{app}", APP_NAME).replace("{new}", &version).replace("{current}", current), tr.msg_update_avail_2);
-                if dialogs::message_box_with_link(
-                    self.hwnd,
-                    tr.dlg_update_avail_title,
-                    &text,
-                    (tr.dlg_open_release_page, &url),
-                    &[(tr.dlg_update_now, IDOK), (tr.dlg_later, IDCANCEL)],
-                ) == IDOK
-                {
-                    if !self.confirm_close(true) {
-                        return;
-                    }
-                    if update::launch_updater(self.hwnd, &tag, &version, &url) {
-                        if self.settings.autosave {
-                            unsafe { KillTimer(self.hwnd, AUTOSAVE_TIMER) };
-                            self.flush_session();
-                        }
-                        self.quit();
-                    }
-                }
-            }
-            (UpToDate, true) => {
-                self.update_available = false;
-                self.chrome.update_dot = false;
-                self.sync_update_menu_dot();
-                self.invalidate_chrome();
-                let text = format!("{} {APP_NAME} {current}", tr.msg_update_up_to_date);
-                dialogs::message_box(self.hwnd, tr.dlg_check_updates_title, &text, &[(tr.dlg_ok, IDOK)]);
-            }
-            (Failed(e), true) => {
-                let text = format!("{}\n\n{e}", tr.msg_update_failed);
-                dialogs::message_box(self.hwnd, tr.dlg_check_updates_title, &text, &[(tr.dlg_ok, IDOK)]);
-            }
-            _ => {}
-        }
-    }
-
     fn sel(&self) -> (usize, usize) {
         dialogs::edit_sel(self.edit())
     }
@@ -4515,9 +4427,6 @@ impl App {
             let (menus, recent_menu) = build_menus();
             self.menus = menus;
             self.recent_menu = recent_menu;
-            if self.update_available {
-                self.sync_update_menu_dot();
-            }
         }
     }
 
@@ -4554,9 +4463,6 @@ impl App {
         if self.pending_startup_follow {
             self.pending_startup_follow = false;
             self.follow_tab();
-        }
-        if self.settings.check_updates {
-            update::check_async(self.hwnd, false);
         }
         // Once: Notepad's recent files seed File > Recent files. The flag is set
         // before the run, so a child that fails or crashes is not run again.
@@ -4654,6 +4560,7 @@ impl App {
                         let edit_was_shown = preview::first_changed_line(&m.src, &src).is_some_and(|l| preview::line_shown(p, &m.blocks, l));
                         let before = preview::scroll_y(p);
                         m.blocks = preview::render_anchored(p, &raw, dir, &d.details, anchor);
+                        m.pairs = preview_sync::pair(&preview::text_of(p), &src, &m.blocks);
                         m.src = src;
                         m.rev = d.rev;
                         self.smooth_scroll.view_moved(p, preview::scroll_y(p) - before);
@@ -4669,6 +4576,41 @@ impl App {
             }
         }
         self.keep_editor_caret();
+        self.mark_preview_caret();
+    }
+
+    /// Mark in the live preview the place where the editor's caret is.
+    fn mark_preview_caret(&mut self) {
+        if self.docs.is_empty() {
+            return;
+        }
+        let live = self.view_split.is_markdown_live();
+        let caret = unsafe { SendMessageW(self.edit(), EM_GETCARETINDEX, 0, 0) } as usize;
+        let d = &self.docs[self.cur];
+        if d.preview.is_null() || (live && d.pmap.rev != d.rev) {
+            return; // an edit: the render that follows moves the mark
+        }
+        let cp = if live { preview_sync::map(&d.pmap.pairs, caret, false) } else { None };
+        preview::set_caret_mark(d.preview, d.edit, cp.map(|c| c as i32));
+    }
+
+    /// A double-click in the live preview: put the editor's caret on that place.
+    fn preview_goto(&mut self, preview: HWND, cp: i32) {
+        if !self.view_split.is_markdown_live() || self.docs.is_empty() {
+            return;
+        }
+        let d = &self.docs[self.cur];
+        if d.preview != preview || d.pmap.rev != d.rev {
+            return;
+        }
+        let Some(at) = preview_sync::map(&d.pmap.pairs, cp.max(0) as usize, true) else { return };
+        let e = self.edit();
+        unsafe {
+            SetFocus(e);
+            SendMessageW(e, EM_SETSEL, at, at as isize);
+            SendMessageW(e, EM_SCROLLCARET, 0, 0);
+        }
+        self.mark_preview_caret();
     }
 
     /// A new preview (RichEdit) makes a caret of its own when it gets its first
@@ -4700,6 +4642,7 @@ impl App {
     /// the preview's view, scroll the preview to it. A caret move by typing is
     /// for `render_preview`.
     fn preview_follow_caret(&mut self) {
+        self.mark_preview_caret();
         if !self.view_split.is_markdown_live() || self.docs.is_empty() {
             return;
         }
@@ -4727,6 +4670,13 @@ impl App {
             1 => top.y as LRESULT,
             2 => preview::line_shown(d.preview, &d.pmap.blocks, arg.max(0) as u32) as LRESULT,
             3 => preview::scroll_y(d.preview) as LRESULT,
+            4 => preview::caret_mark(d.preview).map_or(-1, |c| c as LRESULT),
+            5 => preview_sync::map(&d.pmap.pairs, arg.max(0) as usize, true).map_or(-1, |c| c as LRESULT),
+            6 => {
+                let (x, y) = preview::pos_of(d.preview, arg as i32);
+                ((y as u16 as isize) << 16) | x as u16 as isize
+            }
+            7 => d.preview as LRESULT,
             _ => -1,
         }
     }
@@ -5093,9 +5043,6 @@ impl App {
     fn toggle_dark(&mut self) {
         self.settings.dark = !self.settings.dark;
         theme::set_app_dark(self.settings.dark);
-        if self.update_available {
-            self.sync_update_menu_dot();
-        }
         theme::apply_window(self.hwnd);
         if self.settings.backdrop != settings::Backdrop::None {
             self.apply_backdrop();
@@ -5170,9 +5117,6 @@ impl App {
         let mut keyboard = from_keyboard;
         let mut picked;
         loop {
-            if i == SETTINGS_MENU && self.chrome.update_dot {
-                self.chrome.update_dot = false;
-            }
             self.chrome.open_menu = Some(i);
             self.chrome.show_accel = keyboard;
             self.chrome.hover = Hit::Nothing;
@@ -5552,7 +5496,6 @@ impl App {
             for (id, (pref, _)) in IDM_LANG.into_iter().zip(i18n::CHOICES) {
                 ck(id, self.settings.language == pref);
             }
-            ck(IDM_AUTO_UPDATES, self.settings.check_updates);
             ck(IDM_AUTO_FORMAT_JSON, self.settings.format_json);
             ck(IDM_OPEN_IN_EXISTING, self.settings.open_in_existing_window);
             ck(IDM_AUTOSAVE, self.settings.autosave);
@@ -5939,7 +5882,6 @@ impl App {
                     let (menus, recent_menu) = build_menus();
                     self.menus = menus;
                     self.recent_menu = recent_menu;
-                    self.sync_update_menu_dot();
                     // The font follows the language, so the text is measured again.
                     self.set_ui_fonts();
                     self.explorer.apply_strings();
@@ -5949,11 +5891,6 @@ impl App {
                     self.invalidate_chrome();
                 }
                 IDM_ABOUT => dialogs::about(self.hwnd),
-                IDM_CHECK_UPDATES | status::MESSAGE_CLICKED => {
-                    self.set_message(crate::i18n::tr().msg_checking_updates);
-                    update::check_async(self.hwnd, true);
-                }
-                IDM_AUTO_UPDATES => self.settings.check_updates = !self.settings.check_updates,
                 IDM_AUTO_FORMAT_JSON => self.settings.format_json = !self.settings.format_json,
                 IDM_OPEN_IN_EXISTING => self.settings.open_in_existing_window = !self.settings.open_in_existing_window,
                 IDM_AUTOSAVE => {
@@ -6950,6 +6887,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             0
         }
         WM_PREVIEW_TEST => a.test_preview(wparam, lparam),
+        WM_PREVIEW_GOTO => {
+            a.preview_goto(lparam as HWND, wparam as i32);
+            0
+        }
         WM_TIMER if wparam == keep::SETTINGS_TIMER => {
             a.store_settings();
             0
@@ -7160,11 +7101,6 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             a.init_menu(wparam as HMENU);
             0
         }
-        update::WM_UPDATE_RESULT => {
-            let outcome = *Box::from_raw(lparam as *mut update::Outcome);
-            a.update_result(outcome, wparam != 0);
-            0
-        }
         jumplist::WM_JUMPLIST_RESULT => {
             if wparam == jumplist::TOGGLE {
                 a.pin_toggled(jumplist::PinToggle::from_code(lparam as u32));
@@ -7288,9 +7224,6 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             SetWindowPos(hwnd, std::ptr::null_mut(), r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
             a.set_ui_fonts();
             a.make_font();
-            if a.update_available {
-                a.sync_update_menu_dot();
-            }
             a.layout();
             if a.settings.backdrop != settings::Backdrop::None {
                 a.apply_backdrop();
@@ -7365,10 +7298,6 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
                     DestroyMenu(*m);
                     *m = std::ptr::null_mut();
                 }
-            }
-            if !a.update_dot_bmp.is_null() {
-                DeleteObject(a.update_dot_bmp);
-                a.update_dot_bmp = std::ptr::null_mut();
             }
             if !a.hook.is_null() {
                 UnhookWinEvent(a.hook);
@@ -8020,6 +7949,11 @@ unsafe extern "system" fn preview_subclass(hwnd: HWND, msg: u32, wparam: WPARAM,
     let r = edit_subclass(hwnd, msg, wparam, lparam, 0, 0);
     if msg == WM_PAINT {
         preview::paint_padding(hwnd);
+        preview::paint_caret_mark(hwnd);
+    }
+    if msg == WM_LBUTTONDBLCLK {
+        let (x, y) = (lparam as u16 as i16 as i32, (lparam >> 16) as u16 as i16 as i32);
+        PostMessageW(GetParent(hwnd), WM_PREVIEW_GOTO, preview::cp_at(hwnd, x, y) as usize, hwnd as isize);
     }
     r
 }

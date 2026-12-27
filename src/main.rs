@@ -1,4 +1,4 @@
-//! Notepaddy (Notepaddy) by Nikko Gonzales: Windows 10 Notepad, reverse-engineered
+//! Notepaddy (Notepaddy) by Akib: Windows 10 Notepad, reverse-engineered
 //! and rebuilt in Rust, with the Windows 11 look. Dark by default.
 #![windows_subsystem = "windows"]
 // A big array in a window procedure is reserved on every (re-entrant) call; one
@@ -48,6 +48,7 @@ mod perf;
 #[cfg(test)]
 mod invariants;
 mod preview;
+mod preview_sync;
 mod print;
 mod quick_open;
 mod ribbon;
@@ -64,7 +65,6 @@ mod table_view;
 mod text;
 mod theme;
 mod undo;
-mod update;
 mod vim;
 
 use windows_sys::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE};
