@@ -18,7 +18,7 @@ Say '== Names and links in the exe'
 $raw = [IO.File]::ReadAllBytes($exe)
 $texts = @($bytes, [Text.Encoding]::Unicode.GetString($raw), [Text.Encoding]::Unicode.GetString($raw, 1, $raw.Length - 1))
 foreach ($w in 'Nikko', 'Gonzales', 'github.com') {
-  $hits = @($texts | % { [regex]::Matches($_, "[ -~]{0,30}$([regex]::Escape($w))[ -~]{0,30}", 'IgnoreCase').Value })
+  $hits = @($texts | % { [regex]::Matches($_, "[ -~]{0,30}$([regex]::Escape($w))[ -~]{0,30}", 'IgnoreCase').Value } | ? { $_ })
   Say "$w : $($hits.Count)"
   $hits | Select-Object -Unique -First 5 | % { Say "  $_" }
 }

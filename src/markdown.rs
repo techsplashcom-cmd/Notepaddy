@@ -1574,7 +1574,17 @@ fn keep_words(mut w: Vec<i32>, min: &[i32], avail: i32) -> Vec<i32> {
         return w;
     }
     if total_min > i64::from(avail) {
-        return w; // too many columns for the width: something has to break
+        // Not all words can fit: cut the widest columns, so that short words stay whole.
+        let (mut lo, mut hi) = (0, avail);
+        while lo < hi {
+            let cap = lo + (hi - lo + 1) / 2;
+            if min.iter().map(|&m| i64::from(m.min(cap))).sum::<i64>() <= i64::from(avail) {
+                lo = cap;
+            } else {
+                hi = cap - 1;
+            }
+        }
+        return min.iter().map(|&m| m.min(lo).max(1)).collect();
     }
     let slack: i64 = w.iter().zip(min).map(|(&w, &m)| i64::from((w - m).max(0))).sum();
     let spare = (i64::from(avail) - total_min).min(slack);

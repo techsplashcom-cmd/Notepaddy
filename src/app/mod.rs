@@ -4677,6 +4677,7 @@ impl App {
                 ((y as u16 as isize) << 16) | x as u16 as isize
             }
             7 => d.preview as LRESULT,
+            8 => preview::cp_at(d.preview, arg as u16 as i16 as i32, (arg >> 16) as u16 as i16 as i32) as LRESULT,
             _ => -1,
         }
     }
@@ -7946,14 +7947,15 @@ unsafe extern "system" fn preview_subclass(hwnd: HWND, msg: u32, wparam: WPARAM,
     if msg == WM_NCDESTROY {
         preview::forget(hwnd);
     }
+    // Before the control's own handling, which may scroll.
+    let at = (msg == WM_LBUTTONDBLCLK).then(|| preview::cp_at(hwnd, lparam as u16 as i16 as i32, (lparam >> 16) as u16 as i16 as i32));
     let r = edit_subclass(hwnd, msg, wparam, lparam, 0, 0);
     if msg == WM_PAINT {
         preview::paint_padding(hwnd);
         preview::paint_caret_mark(hwnd);
     }
-    if msg == WM_LBUTTONDBLCLK {
-        let (x, y) = (lparam as u16 as i16 as i32, (lparam >> 16) as u16 as i16 as i32);
-        PostMessageW(GetParent(hwnd), WM_PREVIEW_GOTO, preview::cp_at(hwnd, x, y) as usize, hwnd as isize);
+    if let Some(cp) = at {
+        PostMessageW(GetParent(hwnd), WM_PREVIEW_GOTO, cp as usize, hwnd as isize);
     }
     r
 }

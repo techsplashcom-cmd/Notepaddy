@@ -12,7 +12,7 @@ try {
   $text = "# Title`r`n`r`nSome **bold** words and a [link](http://example.com/page) here.`r`n`r`n| Id | Configuration | Notes |`r`n| --- | --- | --- |`r`n| 1 | Authentication | a very long description with many short words that wrap over several lines in a narrow preview without trouble |`r`n`r`nThe last paragraph mentions giraffes.`r`n"
   [IO.File]::WriteAllText($md, $text)
   $script:p = Start-Process $Exe -ArgumentList "`"$md`"" -WindowStyle Hidden -PassThru
-  $m = Wait-Top $p.Id 'Notepaddy' ([NullString]::Value); Start-Sleep 1; Show-Ghost $m 1000 640
+  $m = Wait-Top $p.Id 'Notepaddy' ([NullString]::Value); Start-Sleep 1; Show-Ghost $m 1300 700
   Cmd $m 80; Start-Sleep 2
   $e = [Q]::VisibleEdit($m)
   $view = [IntPtr](Hook 7)
@@ -29,7 +29,9 @@ try {
     [Q]::PostMessageW($view, 0x203, [IntPtr]1, [IntPtr]$point) | Out-Null
     [Q]::PostMessageW($view, 0x202, [IntPtr]0, [IntPtr]$point) | Out-Null
     Start-Sleep -Milliseconds 600
-    Check "double-click on '$word' moves the caret there" (Sel $e) "$at-$at"
+    $got = Sel $e
+    $note = if ($got -eq "$at-$at") { '' } else { " (mark $cp, point $xy, hit $(Hook 8 $point), hit gives $(Hook 5 (Hook 8 $point)))" }
+    Check "double-click on '$word' moves the caret there$note" $got "$at-$at"
   }
   Snap $m (Join-Path $env:GITHUB_WORKSPACE 'preview.png')
 } finally { Get-Process -Id $p.Id -ErrorAction SilentlyContinue | Stop-Process -Force }
