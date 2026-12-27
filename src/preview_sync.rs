@@ -15,8 +15,9 @@ fn is_wide(c: char) -> bool {
 }
 
 /// The words of `t` from `from` to `to`; each CJK character is a word of its own.
-/// A link's hidden field text (U+FDDF HYPERLINK "url") is not shown: skip it.
-fn words(t: &[u16], from: usize, to: usize) -> Vec<(usize, usize)> {
+/// A link in the preview holds its field text (HYPERLINK "url"), which is not
+/// shown: with `shown`, skip it.
+fn words(t: &[u16], from: usize, to: usize, shown: bool) -> Vec<(usize, usize)> {
     let to = to.min(t.len());
     let from = from.min(to);
     let (mut out, mut at, mut start) = (Vec::new(), from, None::<usize>);
@@ -24,7 +25,7 @@ fn words(t: &[u16], from: usize, to: usize) -> Vec<(usize, usize)> {
     for c in char::decode_utf16(t[from..to].iter().copied()) {
         let c = c.unwrap_or(' ');
         let len = c.len_utf16();
-        if c == '\u{FDDF}' {
+        if shown && c == 'H' && starts(&t[at..to], "HYPERLINK \"") {
             (hidden, quotes) = (true, 0);
         }
         let word = !hidden && c.is_alphanumeric() && !is_wide(c);
@@ -46,6 +47,10 @@ fn words(t: &[u16], from: usize, to: usize) -> Vec<(usize, usize)> {
         out.push((s, at));
     }
     out
+}
+
+fn starts(t: &[u16], s: &str) -> bool {
+    t.len() >= s.len() && t.iter().zip(s.encode_utf16()).all(|(&a, b)| a == b)
 }
 
 /// The offset where each line of `t` starts.
@@ -74,8 +79,8 @@ pub fn pair(shown: &[u16], src: &[u16], blocks: &[(u32, i32)]) -> Vec<Pair> {
     cuts.push((shown.len(), src.len()));
     let mut out = Vec::new();
     for w in cuts.windows(2) {
-        let a = words(shown, w[0].0, w[1].0);
-        let b = words(src, w[0].1, w[1].1);
+        let a = words(shown, w[0].0, w[1].0, true);
+        let b = words(src, w[0].1, w[1].1, false);
         let mut j = 0;
         for &(s, e) in &a {
             // A short word is common: look only close by, so it cannot jump ahead.
@@ -118,7 +123,7 @@ mod tests {
     #[test]
     fn a_position_goes_to_the_same_word_both_ways() {
         let src = w("# Title\r\n\r\nSome **bold** and a [link](http://a.example/bold) here.\r\n");
-        let shown = w("Title\rSome bold and a \u{FDDF}HYPERLINK \"http://a.example/bold\"link here.\r");
+        let shown = w("Title\rSome bold and a HYPERLINK \"http://a.example/bold\"link here.\r");
         let pairs = pair(&shown, &src, &[(0, 0), (2, 6)]);
         let at = |t: &[u16], s: &str| (0..t.len()).find(|&i| t[i..].starts_with(&w(s))).unwrap();
         for word in ["Title", "Some", "bold", "and", "link", "here"] {

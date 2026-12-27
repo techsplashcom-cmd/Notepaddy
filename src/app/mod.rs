@@ -4677,7 +4677,6 @@ impl App {
                 ((y as u16 as isize) << 16) | x as u16 as isize
             }
             7 => d.preview as LRESULT,
-            9 => preview::text_of(d.preview).get(arg.max(0) as usize).map_or(-1, |&c| c as LRESULT),
             8 => preview::cp_at(d.preview, arg as u16 as i16 as i32, (arg >> 16) as u16 as i16 as i32) as LRESULT,
             _ => -1,
         }
